@@ -37,6 +37,13 @@ export const SIDE_PROJECTS: readonly SideProject[] = [
     stack: "PowerShell · AutoHotkey",
     year: 2026,
     href: "https://github.com/ThomasBasquin/virtual-deck",
+    media: {
+      kind: "image",
+      src: "/media/side/virtual-deck.webp",
+      alt: "Le panneau de Virtual Deck : HDR, overclock, écran noir et second écran, puis le choix casque ou enceintes et l'état du micro.",
+      width: 1120,
+      height: 700,
+    },
   },
   {
     name: "Ariane",
