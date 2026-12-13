@@ -32,7 +32,7 @@ order: 2
 
 Marie Wach est ostéopathe à Dieffenbach-au-Val. Son site devait répondre à trois questions : ce qu'elle fait, où se trouve le cabinet, et comment prendre rendez-vous.
 
-Il présente donc le déroulé d'une séance, les patients qu'elle accompagne (adultes, femmes enceintes, nourrissons, sportifs), son parcours, et une page contact avec les horaires et une carte. La carte est faite avec Leaflet plutôt qu'avec une intégration Google Maps, ce qui rend la page plus légère.
+Il présente donc le déroulé d'une séance, les patients qu'elle accompagne (adultes, femmes enceintes, nourrissons, sportifs), son parcours avec la carte des établissements où elle a fait ses stages, et une page contact avec les horaires et le plan d'accès. Les cartes sont faites avec Leaflet plutôt qu'avec une intégration Google Maps, ce qui rend les pages plus légères.
 
 ## La prise de rendez-vous
 

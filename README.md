@@ -49,18 +49,17 @@ Sortie dans `public/media/<slug>/` : `poster.webp`, `capture-N.webp`, `loop.webm
 
 Ces noms de fichiers sont stables d'une capture à l'autre, alors que nginx les sert avec `max-age=14400`. Chaque URL de média reçoit donc au build une empreinte de contenu (`?v=…`, voir `src/lib/asset.ts`) : un visiteur déjà venu voit les nouveaux médias immédiatement après un déploiement, sans rechargement forcé.
 
-**Sites protégés par une connexion.** Nook et les jeux de Runway exigent un compte. Créer un `.env` à la racine (déjà couvert par `.gitignore`) :
+**Accès de démonstration.** Nook exige un compte, et les parties de Runway sont rattachées à un navigateur. Créer un `.env` à la racine (déjà couvert par `.gitignore`) :
 
 ```
 NOOK_EMAIL=...
 NOOK_PASSWORD=...
-RUNWAY_EMAIL=...
-RUNWAY_PASSWORD=...
+RUNWAY_RESUME=https://runway.thomasbasquin.fr/reprendre/...
 ```
 
-Le compte de démonstration Runway a une partie en cours dans chaque simulateur ; le script les montre sans jamais jouer de tour. Si une partie devient injouable (nouvelle version du moteur), en recréer une et l'avancer jusqu'à un état présentable.
+`RUNWAY_RESUME` est le lien de reprise (page « Mes parties ») d'un joueur de démonstration qui a une partie en cours dans chaque simulateur ; le script les montre sans jamais jouer de tour. Si une partie devient injouable (nouvelle version du moteur), ou si le joueur est purgé après un an sans partie jouée, en recréer une, l'avancer jusqu'à un état présentable et mettre le nouveau lien dans le `.env`.
 
-Sans ces variables, le script capture l'écran de connexion et le signale — donc jamais de chemin d'image mort, mais l'application elle-même n'est pas montrée. Utiliser de préférence un compte de démonstration garni de contenu présentable : **ce qui est capturé devient public**.
+Sans ces variables, le script capture l'écran public et le signale — donc jamais de chemin d'image mort, mais l'application elle-même n'est pas montrée. Utiliser de préférence un compte de démonstration garni de contenu présentable : **ce qui est capturé devient public**.
 
 **Poster et boucle sont le même écran.** Le poster est pris juste avant la boucle, sur la page remise dans son état d'arrivée, et la boucle commence par un plan fixe. Le point de coupe n'est pas calculé à l'horloge (le screencast de Playwright n'émet d'images que lorsque la page change) : un aplat blanc est affiché juste avant le poster et `ffmpeg` le repère dans l'enregistrement. Côté site, la vidéo n'apparaît qu'une fois sa première image peinte, et elle est rembobinée quand on la quitte. Aucun raccord n'est donc visible au démarrage.
 

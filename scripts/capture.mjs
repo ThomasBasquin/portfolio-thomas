@@ -64,12 +64,14 @@ const SCENARIOS = {
       device: "browser",
       // Le site tient dans une colonne étroite : en 1920 les captures sont à
       // moitié vides, et le pied de page remonte dans celle du contact.
+      // Chaque `y` laisse le premier bloc utile sous la navigation flottante
+      // (76 px), sinon elle recouvre son titre.
       viewport: { width: 1440, height: 900 },
       shots: [
-        { path: "/seance", y: 560 },
-        { path: "/pour-qui", y: 600 },
-        { path: "/a-propos", y: 560 },
-        { path: "/contact", y: 520, theme: "dark" },
+        { path: "/seance", y: 390 },
+        { path: "/pour-qui", y: 520 },
+        { path: "/a-propos", y: 400 },
+        { path: "/contact", y: 440, theme: "dark" },
       ],
     },
   },
@@ -146,24 +148,21 @@ const SCENARIOS = {
     },
   },
   runway: {
-    // Les jeux exigent un compte : le compte de démonstration a une partie en
-    // cours dans chaque simulateur, qu'on ne fait jamais avancer ici pour que
-    // deux exécutions montrent les mêmes chiffres.
+    // Sans compte, les parties sont rattachées à un cookie : le lien de reprise
+    // du joueur de démonstration le pose. Ce joueur a une partie en cours dans
+    // chaque simulateur, qu'on ne fait jamais avancer ici pour que deux
+    // exécutions montrent les mêmes chiffres.
     login: async (page) => {
-      const email = process.env.RUNWAY_EMAIL;
-      const password = process.env.RUNWAY_PASSWORD;
-      if (!email || !password) return false;
-      await page.goto("https://runway.thomasbasquin.fr/login", {
+      const resume = process.env.RUNWAY_RESUME;
+      if (!resume) return false;
+      await page.goto(resume, { waitUntil: "domcontentloaded" });
+      await Promise.all([
+        page.waitForURL(/\/mes-parties$/, { timeout: 20000 }),
+        page.getByRole("button", { name: "Reprendre les parties ici" }).click(),
+      ]);
+      await page.goto("https://runway.thomasbasquin.fr/", {
         waitUntil: "domcontentloaded",
       });
-      await page.fill('input[name="email"]', email);
-      await page.fill('input[name="password"]', password);
-      await Promise.all([
-        page.waitForURL((url) => !url.pathname.startsWith("/login"), {
-          timeout: 20000,
-        }),
-        page.click("form button.button"),
-      ]);
       return true;
     },
     // La boucle suit le parcours d'un joueur, de l'accueil jusqu'aux courbes
@@ -600,8 +599,8 @@ async function capture(browser, project) {
     const loggedIn = scenario.login ? await scenario.login(page) : null;
     if (loggedIn === false) {
       console.warn(
-        `  ⚠ ${slug} : identifiants absents du .env — seul l'écran de connexion ` +
-          `sera capturé. Renseigner ${slug.toUpperCase()}_EMAIL / ${slug.toUpperCase()}_PASSWORD puis relancer ` +
+        `  ⚠ ${slug} : accès de démonstration absent du .env (voir le README) — ` +
+          `seul l'écran public sera capturé. Le renseigner puis relancer ` +
           `« npm run captures ${slug} » pour montrer l'application elle-même.`
       );
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -708,7 +707,7 @@ async function main() {
   await rm(WORK, { recursive: true, force: true });
   await mkdir(WORK, { recursive: true });
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ["--mute-audio"] });
   const done = [];
   try {
     for (const project of projects) {
