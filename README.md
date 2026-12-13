@@ -1,6 +1,10 @@
-# thomasbasquin.fr
+# [thomasbasquin.fr](https://thomasbasquin.fr)
 
 Portfolio personnel one-page (+ pages projet), construit avec [Astro](https://astro.build) en sortie 100 % statique. Français.
+
+![Accueil : nom, accroche et index des projets](docs/screenshots/accueil.webp)
+
+![Section projet : le site en production dans un cadre de navigateur](docs/screenshots/projet.webp)
 
 Le principe du site : **un projet, un écran**. Chaque projet est montré dans un cadre d'appareil dessiné en CSS (navigateur ou téléphone), avec une capture réelle du site en production et un screencast qui joue quand la section est à l'écran. Aucune vignette n'est une illustration : tout ce qui est affiché vient des sites eux-mêmes, produits par `npm run captures`.
 
