@@ -133,6 +133,12 @@ const projects = (await getCollection("projects")).sort(
 <script>
   import "../scripts/project-video";
   import "../scripts/section-counter";
+  import { wants3D } from "../scripts/device-3d-eligible";
+
+  if (wants3D()) void import("../scripts/device-3d").then((m) => m.start());
+  if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    void import("../scripts/split-titles").then((m) => m.start());
+  }
 
   addEventListener("pagehide", () => {
     try {

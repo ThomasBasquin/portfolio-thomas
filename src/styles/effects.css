@@ -248,3 +248,52 @@ html {
     transform: translateY(2rem);
   }
 }
+
+/* ==========================================================================
+   Écran 3D de l'accueil — un seul appareil qui voyage de projet en projet
+   ========================================================================== */
+
+/* Sous le contenu : le texte reste lisible quand l'écran traverse sa colonne. */
+.webgl-device {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Les transitions ne sont déclarées qu'à l'activation : au départ vers une
+   fiche, les cadres CSS doivent réapparaître sans fondu, avant la capture. */
+html.has-3d .webgl-device {
+  opacity: 1;
+  transition: opacity 400ms ease-out;
+}
+
+html.has-3d main {
+  position: relative;
+  z-index: 1;
+}
+
+html.has-3d .showcase .device {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+html.has-3d .showcase-device::before {
+  opacity: 0;
+}
+
+/* ==========================================================================
+   Titres des projets — lettres découpées, axes de la fonte animés
+   ========================================================================== */
+
+html.has-split .showcase-text > h2 {
+  animation: none;
+}
+
+html.has-split .showcase-text h2 .tc {
+  font-weight: calc(var(--w, 600) * 1);
+  font-stretch: calc((var(--s, 102) + var(--vel, 0)) * 1%);
+}

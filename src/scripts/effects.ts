@@ -1,4 +1,4 @@
-export {};
+import { wants3D } from "./device-3d-eligible";
 
 const motionOK = window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
 const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -81,7 +81,9 @@ function heroWeight(): void {
 }
 
 function tiltDevices(): void {
-  for (const device of document.querySelectorAll<HTMLElement>("[data-tilt]")) {
+  // Les écrans de l'accueil sont repris en 3D, qui gère sa propre bascule.
+  const selector = wants3D() ? "[data-tilt]:not(.showcase [data-tilt])" : "[data-tilt]";
+  for (const device of document.querySelectorAll<HTMLElement>(selector)) {
     // Le cadre est centré dans son parent, qui ne bascule pas : ses bornes à
     // lui restent stables sous le curseur, contrairement à celles du cadre.
     const holder = device.parentElement ?? device;
