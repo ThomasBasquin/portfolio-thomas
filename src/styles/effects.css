@@ -211,6 +211,12 @@ html {
   }
 }
 
+/* Entre la sortie de l'ancienne page et l'entrée de la nouvelle, le calque est
+   vide : sans fond, Firefox y laisse voir le blanc du navigateur. */
+::view-transition {
+  background: var(--bg);
+}
+
 .site-header {
   view-transition-name: site-header;
 }

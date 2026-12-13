@@ -86,6 +86,7 @@ html {
      des deux axes décide, pour qu'un écran ultra-large ne déborde pas en hauteur. */
   font-size: max(100%, 100% * 2 / 3 + min(100vw / 360, 100vh / 180));
   color-scheme: dark;
+  background: var(--bg);
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
