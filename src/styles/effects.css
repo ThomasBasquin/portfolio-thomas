@@ -234,6 +234,85 @@ html {
   animation: 650ms var(--ease-out) 150ms both vt-in;
 }
 
+/* Banc de test du flash blanc (Firefox). « blend » est la variante par défaut :
+   nos deux fondus ne se complètent pas, l'addition plus-lighter du navigateur
+   dépassait donc 100 % et tirait l'image vers le blanc. */
+::view-transition-image-pair(root) {
+  isolation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+html[data-vt="orig"]::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+
+html[data-vt="orig"]::view-transition-old(root),
+html[data-vt="orig"]::view-transition-new(root) {
+  mix-blend-mode: plus-lighter;
+}
+
+html[data-vt="simple"]::view-transition-old(root) {
+  animation-name: vt-fade;
+}
+
+@keyframes vt-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+html[data-vt="ua"]::view-transition-image-pair(root),
+html[data-vt="ua"]::view-transition-old(root),
+html[data-vt="ua"]::view-transition-new(root) {
+  animation: revert;
+  isolation: revert;
+  mix-blend-mode: revert;
+}
+
+.vt-bench {
+  position: fixed;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font: 0.7rem var(--font-mono);
+  color: var(--ink-2);
+  view-transition-name: vt-bench;
+}
+
+.vt-bench span {
+  padding-inline: 0.3rem;
+}
+
+.vt-bench button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  padding: 0.15rem 0.45rem;
+  cursor: pointer;
+}
+
+html[data-vt="orig"] .vt-bench [data-v="orig"],
+html[data-vt="blend"] .vt-bench [data-v="blend"],
+html[data-vt="simple"] .vt-bench [data-v="simple"],
+html[data-vt="ua"] .vt-bench [data-v="ua"],
+html[data-vt="off"] .vt-bench [data-v="off"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
 @keyframes vt-out {
   to {
     opacity: 0;
@@ -285,6 +364,13 @@ html.has-3d .showcase-device::before {
   opacity: 0;
 }
 
+/* Départ vers une fiche : l'image figée de l'appareil remplace le canvas,
+   qui disparaît sans fondu avant la capture. */
+html.vt-leaving .webgl-device {
+  opacity: 0;
+  transition: none;
+}
+
 /* ==========================================================================
    Titres des projets — lettres découpées, axes de la fonte animés
    ========================================================================== */
@@ -295,5 +381,5 @@ html.has-split .showcase-text > h2 {
 
 html.has-split .showcase-text h2 .tc {
   font-weight: calc(var(--w, 600) * 1);
-  font-stretch: calc((var(--s, 102) + var(--vel, 0)) * 1%);
+  font-stretch: calc(var(--s, 102) * 1%);
 }

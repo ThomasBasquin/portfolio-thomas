@@ -38,7 +38,10 @@ const size = kind === "phone" ? { w: 780, h: 1688 } : { w: 1920, h: 1080 };
       {host && <span class="device-url">{host}</span>}
     </div>
   )}
-  <div class="device-screen">
+  <div
+    class="device-screen"
+    style={kind === "phone" && poster ? `--poster: url(${versioned(poster)})` : undefined}
+  >
     {!poster && (
       <p class="device-pending micro">
         <span class="device-pending-dot" aria-hidden="true"></span>

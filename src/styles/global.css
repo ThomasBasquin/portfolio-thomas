@@ -594,31 +594,45 @@ main {
   overflow: visible;
 }
 
+/* Même appareil que le modèle 3D de l'accueil : façade en verre noir et
+   boîtier en aluminium teinté par le projet, vu de face comme un liseré. */
 .device--phone::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: 1px solid var(--line);
+  border: 1.5px solid color-mix(in oklab, var(--accent) 55%, var(--line));
   border-radius: calc(12.136cqw + var(--frame-pad));
-  background: var(--surface);
+  background: #060608;
 }
 
+/* Dynamic Island : 126 × 37 pt sur un écran de 393 pt, à 11 pt du bord. */
 .device--phone::after {
   content: "";
   position: absolute;
-  top: 0.18rem;
+  top: calc(var(--frame-pad) + 2.8cqw);
   left: 50%;
   transform: translateX(-50%);
-  width: 2.75rem;
-  height: 0.25rem;
+  width: 32cqw;
+  height: 9.4cqw;
   border-radius: 999px;
-  background: var(--line);
+  background: #000;
 }
 
+/* Les captures n'ont pas de barre d'état : elles descendent sous la Dynamic
+   Island, et la bande libérée prend la couleur du haut de l'app (la première
+   ligne de la capture, étirée), comme une barre d'état plein écran. */
 .device--phone .device-screen {
+  --status: 13.7cqw;
   height: 100%;
   border-radius: 12.136cqw;
+  background: var(--poster, none) top / 100% 6000% no-repeat, var(--bg);
+}
+
+.device--phone .device-screen img,
+.device--phone .device-screen video {
+  top: var(--status);
+  height: calc(100% - var(--status));
 }
 
 /* Sous 60rem, un téléphone dessiné dans un téléphone n'a plus de sens : il
@@ -629,10 +643,6 @@ main {
     height: auto;
     width: min(100%, 18rem);
     margin-inline: auto;
-  }
-
-  .device--phone::after {
-    display: none;
   }
 }
 

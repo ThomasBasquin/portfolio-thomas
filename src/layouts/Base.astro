@@ -54,6 +54,38 @@ const accentStyle = `--accent: ${accent.accent}; --accent-ink: ${accent.ink}; --
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:site_name" content={SITE.name} />
     <slot name="head" />
+    {/* Banc de test du flash blanc sous Firefox : variantes de transition
+        basculables, retenues d'une page à l'autre. Ne pas fusionner. */}
+    <script is:inline>
+      (() => {
+        const VARIANTS = ["orig", "blend", "simple", "ua", "off"];
+        let v = "blend";
+        try {
+          v = localStorage.getItem("vt-variant") || v;
+        } catch {}
+        const root = document.documentElement;
+        root.dataset.vt = v;
+        const skip = (e) => {
+          if (root.dataset.vt === "off") e.viewTransition?.skipTransition();
+        };
+        addEventListener("pageswap", skip);
+        addEventListener("pagereveal", skip);
+        addEventListener("DOMContentLoaded", () => {
+          const bar = document.createElement("div");
+          bar.className = "vt-bench";
+          bar.innerHTML = "<span>Transition</span>" + VARIANTS.map((k) => `<button type="button" data-v="${k}">${k}</button>`).join("");
+          bar.addEventListener("click", (e) => {
+            const k = e.target.closest("button")?.dataset.v;
+            if (!k) return;
+            root.dataset.vt = k;
+            try {
+              localStorage.setItem("vt-variant", k);
+            } catch {}
+          });
+          document.body.append(bar);
+        });
+      })();
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#contenu">Aller au contenu</a>
