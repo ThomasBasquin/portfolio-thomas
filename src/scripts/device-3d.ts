@@ -40,8 +40,6 @@ interface Station {
   kind: Kind;
   img: HTMLImageElement | null;
   video: HTMLVideoElement | null;
-  /** Seul le halo derrière l'appareil prend la couleur du projet. */
-  accent: Color;
   /** Position et taille du cadre CSS, en coordonnées du document. */
   cx: number;
   cy: number;
@@ -297,28 +295,6 @@ const screenMaterial = (): ShaderMaterial =>
       }`,
   });
 
-const glowMaterial = (): ShaderMaterial =>
-  new ShaderMaterial({
-    uniforms: { uColor: { value: new Color() }, uOpacity: { value: 0.16 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColor;
-      uniform float uOpacity;
-      varying vec2 vUv;
-      void main() {
-        float d = length((vUv - 0.5) * 2.0);
-        gl_FragColor = vec4(uColor, pow(smoothstep(1.0, 0.0, d), 2.2) * uOpacity);
-        #include <colorspace_fragment>
-      }`,
-    transparent: true,
-    depthWrite: false,
-  });
-
 // Vitre de l'écran : invisible de face, elle ne renvoie la lumière du studio
 // qu'en biais. Un voile constant donnait l'air d'un écran mat en plein soleil.
 const sheenMaterial = (): ShaderMaterial =>
@@ -357,7 +333,6 @@ export function start(): void {
       kind: device.classList.contains("device--phone") ? "phone" : "browser",
       img: device.querySelector("img"),
       video: device.querySelector("video"),
-      accent: cssColor(getComputedStyle(section ?? device).getPropertyValue("--accent")),
       cx: 0, cy: 0, w: 0, h: 0,
       poster: null, videoTex: null, bar: null,
     };
@@ -437,7 +412,6 @@ export function start(): void {
   screenMat.uniforms.bg!.value.set(bg.r, bg.g, bg.b);
   const sheenMat = sheenMaterial();
   const barMat = new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false });
-  const glowMat = glowMaterial();
 
   const device = new Group();
   const body = new Mesh(undefined, [frontMat, metalMat]);
@@ -456,9 +430,7 @@ export function start(): void {
   phoneBits.add(buttons);
   const monitorBits = new Group();
   device.add(body, back, screen, sheen, bar, phoneBits, monitorBits);
-  const glow = new Mesh(new PlaneGeometry(1, 1), glowMat);
-  glow.renderOrder = -1;
-  scene.add(glow, device);
+  scene.add(device);
 
   // Détails propres au téléphone, construits une fois à sa taille : pendant
   // la métamorphose en navigateur, ils rentrent dans le boîtier.
@@ -822,7 +794,6 @@ export function start(): void {
     barMat.opacity = spec.monitor;
     bar.visible = spec.monitor > 0.01 && barTex !== null;
 
-    glowMat.uniforms.uColor!.value.copy(from.accent).lerp(to.accent, travel);
     // Dos en verre dépoli pour le téléphone, en titane pour le moniteur.
     backMat.color.copy(backGlass).lerp(metalMat.color, spec.monitor);
     backMat.metalness = 0.85 * spec.monitor;
@@ -854,11 +825,9 @@ export function start(): void {
 
     device.position.set(sx - vw / 2, vh / 2 - sy, lift);
     device.rotation.set(rx + tilt.x, ry + tilt.y, rz);
-    glow.position.set(sx - vw / 2, vh / 2 - sy, lift - spec.depth * 4);
-    glow.scale.set(spec.w * 1.9 + spec.h * 0.25, spec.h * 1.45, 1);
 
     const visible = sy + spec.h > -vh * 0.2 && sy - spec.h < vh * 1.2;
-    device.visible = glow.visible = visible;
+    device.visible = visible;
     return visible;
   };
 

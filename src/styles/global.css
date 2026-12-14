@@ -804,23 +804,6 @@ main {
   grid-column: 8 / 13;
 }
 
-/* Le seul effet lumineux de la page : la couleur du projet derrière l'écran. */
-.showcase-device::before {
-  content: "";
-  position: absolute;
-  inset: -8%;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(
-    58% 52% at 50% 48%,
-    color-mix(in oklab, var(--accent) 26%, transparent),
-    transparent 72%
-  );
-  filter: blur(2.875rem);
-  opacity: 0.55;
-  pointer-events: none;
-}
-
 .showcase-num {
   display: flex;
   align-items: center;

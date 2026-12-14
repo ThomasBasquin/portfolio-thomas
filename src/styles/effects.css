@@ -292,8 +292,7 @@ html.has-3d .webgl-device {
   opacity: 1;
 }
 
-html.has-3d .showcase .device,
-html.has-3d .showcase-device::before {
+html.has-3d .showcase .device {
   opacity: 0;
   transition: opacity 250ms ease-out;
 }
