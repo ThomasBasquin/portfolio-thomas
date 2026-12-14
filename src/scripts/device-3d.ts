@@ -438,6 +438,10 @@ export function start(): void {
   const sheen = new Mesh(undefined, sheenMat);
   const bar = new Mesh(new PlaneGeometry(1, 1), barMat);
   sheen.renderOrder = 2;
+  // La vitre partage la géométrie de l'écran : posée dans le même plan, le GPU
+  // la gardait ou la rejetait par carreaux dès que l'appareil passait de
+  // profil. Décalée devant l'écran, elle ne lui dispute plus la profondeur.
+  sheen.position.z = 0.6;
   bar.renderOrder = 2;
   const phoneBits = new Group();
   const buttons = new Group();
