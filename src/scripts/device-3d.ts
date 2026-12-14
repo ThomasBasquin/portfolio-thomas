@@ -22,6 +22,7 @@ import {
   ShapeGeometry,
   SRGBColorSpace,
   Texture,
+  Vector2,
   Vector3,
   VideoTexture,
   WebGLRenderer,
@@ -39,6 +40,7 @@ interface Station {
   kind: Kind;
   img: HTMLImageElement | null;
   video: HTMLVideoElement | null;
+  /** Seul le halo derrière l'appareil prend la couleur du projet. */
   accent: Color;
   /** Position et taille du cadre CSS, en coordonnées du document. */
   cx: number;
@@ -62,7 +64,10 @@ interface Spec {
   padBottom: number;
   screenTop: number;
   screenBottom: number;
-  bar: number;
+  /** Haut de l'écran réservé : barre d'état du téléphone, barre du navigateur. */
+  top: number;
+  /** 0 pour le téléphone, 1 pour le moniteur. */
+  monitor: number;
 }
 
 const FOV = 20;
@@ -95,18 +100,20 @@ function specFor(kind: Kind, w: number, h: number): Spec {
   const r = rem();
   if (kind === "phone") {
     const pad = 0.6 * r;
-    const screen = 0.12136 * (w - 2 * pad);
+    const sw = w - 2 * pad;
+    const screen = 0.12136 * sw;
     return {
       w, h, depth: 0.115 * w, radius: screen + pad, rim: 0.014 * w,
       padSide: pad, padTop: pad, padBottom: pad,
-      screenTop: screen, screenBottom: screen, bar: 0,
+      screenTop: screen, screenBottom: screen, top: STATUS_BAR * sw, monitor: 0,
     };
   }
-  const radius = 0.75 * r;
+  // Bordure de 1,5 px et marge de 1,9 % de la largeur, comme .device--browser.
+  const bezel = 1.5 + 0.019 * w;
   return {
-    w, h, depth: Math.max(10, 0.014 * w), radius, rim: 1.5,
-    padSide: 1, padTop: 2.25 * r + 1, padBottom: 1,
-    screenTop: 0, screenBottom: radius - 1, bar: 1,
+    w, h, depth: 0.045 * w, radius: 0.85 * r, rim: 1.5,
+    padSide: bezel, padTop: bezel, padBottom: bezel,
+    screenTop: 3, screenBottom: 3, top: 2.25 * r, monitor: 1,
   };
 }
 
@@ -134,15 +141,10 @@ function roundedRect(w: number, h: number, top: number, bottom: number): Shape {
   return s;
 }
 
-// Les captures n'ont pas de barre d'état : sous la Dynamic Island, la capture
-// descend d'une bande, que le bord de la texture remplit avec la couleur du
-// haut de l'app, comme une barre d'état en mode plein écran.
-function planarUV(geometry: BufferGeometry, w: number, h: number, band: number): void {
+function planarUV(geometry: BufferGeometry, w: number, h: number): void {
   const pos = geometry.getAttribute("position");
   const uv = geometry.getAttribute("uv");
-  for (let i = 0; i < pos.count; i++) {
-    uv.setXY(i, pos.getX(i) / w + 0.5, (pos.getY(i) - (h / 2 - band)) / h + 1);
-  }
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
   uv.needsUpdate = true;
 }
 
@@ -182,6 +184,63 @@ function barTexture(host: string, width: number, height: number, dpr: number): C
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }
+
+// La capture se place dans le fragment, pas dans les UV : une ShapeGeometry
+// relie le haut et le bas de l'écran par de longs triangles, et des UV
+// bornées par sommet y étiraient tout le haut de l'image. Les captures n'ont
+// pas de barre d'état : elles commencent sous la bande du haut, qui prend la
+// couleur des bords de leur première ligne, comme sur un iPhone.
+const screenMaterial = (): ShaderMaterial =>
+  new ShaderMaterial({
+    uniforms: {
+      map: { value: null },
+      hasMap: { value: 0 },
+      bg: { value: new Vector3() },
+      size: { value: new Vector2(1, 1) },
+      top: { value: 0 },
+      texAspect: { value: 1 },
+      texel: { value: 0.001 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map;
+      uniform float hasMap;
+      uniform vec3 bg;
+      uniform vec2 size;
+      uniform float top;
+      uniform float texAspect;
+      uniform float texel;
+      varying vec2 vUv;
+      void main() {
+        float fromTop = (1.0 - vUv.y) * size.y;
+        vec2 uv = vec2(vUv.x, 1.0 - (fromTop - top) / (size.x * texAspect));
+        // Quatre prises par pixel : la capture est réduite d'environ un tiers,
+        // et une seule prise sans mipmaps hachait le petit texte.
+        vec2 dx = dFdx(uv) * 0.25;
+        vec2 dy = dFdy(uv) * 0.25;
+        vec3 color = bg;
+        if (hasMap > 0.5) {
+          if (fromTop < top) {
+            float y = 1.0 - 2.0 * texel;
+            color = 0.25 * (
+              texture2D(map, vec2(0.012, y)).rgb + texture2D(map, vec2(0.03, y)).rgb +
+              texture2D(map, vec2(0.97, y)).rgb + texture2D(map, vec2(0.988, y)).rgb);
+          } else if (uv.y >= 0.0) {
+            color = 0.25 * (
+              texture2D(map, uv + dx + dy).rgb + texture2D(map, uv + dx - dy).rgb +
+              texture2D(map, uv - dx + dy).rgb + texture2D(map, uv - dx - dy).rgb);
+          }
+        }
+        // Textures et sortie restent en sRGB, sans conversion : c'est le seul
+        // réglage qui rend les mêmes couleurs que les cadres CSS.
+        gl_FragColor = vec4(color, 1.0);
+      }`,
+  });
 
 const glowMaterial = (): ShaderMaterial =>
   new ShaderMaterial({
@@ -273,25 +332,26 @@ export function start(): void {
 
   const camera = new PerspectiveCamera(FOV, 1, 1, 10);
 
-  // Façade en verre noir pour le téléphone, chrome de fenêtre pour le navigateur.
-  const glassBlack = cssColor("#060608");
-  const surface = cssColor(token("--surface"), "#222");
+  // Une seule finition du premier au dernier projet : façade en verre noir,
+  // aluminium gris sidéral.
   const frontMat = new MeshPhysicalMaterial({
-    color: glassBlack.clone(),
+    color: cssColor(token("--glass-black"), "#060608"),
     roughness: 0.08,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
   });
-  // Aluminium anodisé dans la couleur du projet, comme un boîtier unibody.
-  const metalMat = new MeshPhysicalMaterial({ metalness: 0.88, roughness: 0.34 });
-  // Verre teinté dans la masse : même couleur que l'aluminium, mais lisse.
+  const metalMat = new MeshPhysicalMaterial({ color: 0x66686d, metalness: 0.9, roughness: 0.46 });
+  // Grandes faces planes du pied : un aluminium plus mat, sans quoi elles
+  // renvoient le studio en aplat blanc.
+  const standMat = new MeshPhysicalMaterial({ color: 0x66686d, metalness: 0.85, roughness: 0.6 });
   const backGlassMat = new MeshPhysicalMaterial({
+    color: 0x44464a,
     metalness: 0.55,
-    roughness: 0.1,
+    roughness: 0.12,
     clearcoat: 1,
     clearcoatRoughness: 0.04,
   });
-  const ringMat = new MeshPhysicalMaterial({ metalness: 1, roughness: 0.18 });
+  const ringMat = new MeshPhysicalMaterial({ color: 0x3c3e42, metalness: 1, roughness: 0.2 });
   const chromeMat = new MeshPhysicalMaterial({ color: 0xd8d8dc, metalness: 1, roughness: 0.08 });
   // Traitement antireflet : les reflets virent au violet et au vert selon l'angle.
   const lensMat = new MeshPhysicalMaterial({
@@ -306,7 +366,9 @@ export function start(): void {
   const flashMat = new MeshPhysicalMaterial({ color: 0xbdb5a2, roughness: 0.55, clearcoat: 1 });
   const blackMat = new MeshBasicMaterial({ color: 0x000000 });
   const lidarMat = new MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.15, clearcoat: 1 });
-  const screenMat = new MeshBasicMaterial({ toneMapped: false });
+  const screenMat = screenMaterial();
+  const bg = cssColor(token("--bg"), "#111").getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace);
+  screenMat.uniforms.bg!.value.set(bg.r, bg.g, bg.b);
   const sheenMat = sheenMaterial();
   const barMat = new MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false });
   const glowMat = glowMaterial();
@@ -322,7 +384,8 @@ export function start(): void {
   const phoneBits = new Group();
   const buttons = new Group();
   phoneBits.add(buttons);
-  device.add(body, back, screen, sheen, bar, phoneBits);
+  const monitorBits = new Group();
+  device.add(body, back, screen, sheen, bar, phoneBits, monitorBits);
   const glow = new Mesh(new PlaneGeometry(1, 1), glowMat);
   glow.renderOrder = -1;
   scene.add(glow, device);
@@ -348,7 +411,7 @@ export function start(): void {
     // Vu de dos, l'axe x est inversé : le bloc photo est en haut à gauche.
     const fromBack = (bx: number): number => -bx;
 
-    const plateauH = 0.255 * H;
+    const plateauH = 0.57 * W;
     const plateauD = 0.024 * W;
     const plateauY = H / 2 - rim - plateauH / 2;
     const plateau = new ExtrudeGeometry(roundedRect(W - 2 * rim - 2, plateauH, radius - rim - 1, 0.16 * W), {
@@ -419,23 +482,67 @@ export function start(): void {
       const geometry = new RoundedBoxGeometry(knob * 2, length * H, thick, 3, Math.min(knob, thick / 2) * 0.9);
       add(geometry, material, side * (W / 2 - knob * 0.4), H / 2 - fromTop * H - (length * H) / 2, 0, buttons);
     };
-    button(-1, 0.2, 0.05);
-    button(-1, 0.285, 0.075);
-    button(-1, 0.38, 0.075);
-    button(1, 0.27, 0.115);
-    button(1, 0.56, 0.12, lidarMat);
+    button(-1, 0.19, 0.047);
+    button(-1, 0.27, 0.07);
+    button(-1, 0.36, 0.07);
+    button(1, 0.255, 0.108);
+    button(1, 0.53, 0.113, lidarMat);
+  };
+
+  // Pied d'un écran externe d'Apple : une tôle d'aluminium pliée, accrochée
+  // au dos par une charnière, inclinée vers l'arrière jusqu'à la table puis
+  // repliée vers l'avant en socle. Il sort du dos pendant la métamorphose.
+  let monitorSize = { w: 0, h: 0 };
+  const buildMonitorBits = (spec: Spec): void => {
+    for (const child of [...monitorBits.children]) {
+      (child as Mesh).geometry.dispose();
+      child.removeFromParent();
+    }
+    const { w: W, h: H, depth: D } = spec;
+    monitorSize = { w: W, h: H };
+    const sheet = 0.011 * W;
+    const armW = 0.3 * W;
+    // Même hauteur que le pied CSS : 19 % de la largeur sous l'écran.
+    const floorY = -H / 2 - 0.19 * W;
+    const backZ = -D / 2;
+    const hinge = { y: -0.12 * H, z: backZ - 0.024 * W };
+    const heel = { y: floorY + sheet, z: backZ - 0.2 * W };
+    const toeZ = D / 2 + 0.01 * W;
+    const add = (geometry: BufferGeometry, x: number, y: number, z: number, rx = 0): Mesh => {
+      const mesh = new Mesh(geometry, standMat);
+      mesh.position.set(x, y, z);
+      mesh.rotation.x = rx;
+      monitorBits.add(mesh);
+      return mesh;
+    };
+
+    const barrel = new CylinderGeometry(0.024 * W, 0.024 * W, armW, 40);
+    barrel.rotateZ(Math.PI / 2);
+    add(barrel, 0, hinge.y, hinge.z);
+    const mount = new RoundedBoxGeometry(armW * 0.92, 0.1 * H, 0.03 * W, 3, 0.008 * W);
+    add(mount, 0, hinge.y + 0.02 * H, backZ - 0.012 * W);
+
+    const dy = heel.y - hinge.y;
+    const dz = heel.z - hinge.z;
+    const arm = new RoundedBoxGeometry(armW, Math.hypot(dy, dz), sheet, 3, sheet * 0.45);
+    add(arm, 0, (hinge.y + heel.y) / 2, (hinge.z + heel.z) / 2, Math.atan2(dz, dy));
+
+    const footLength = toeZ - heel.z + sheet;
+    const foot = new RoundedBoxGeometry(armW, sheet, footLength, 3, sheet * 0.45);
+    add(foot, 0, floorY + sheet / 2, (toeZ + heel.z) / 2);
   };
 
   let geometryKey = "";
   const rebuild = (spec: Spec): void => {
-    const k = [spec.w, spec.h, spec.depth, spec.radius, spec.padTop, spec.screenTop]
+    const k = [spec.w, spec.h, spec.depth, spec.radius, spec.padTop, spec.screenTop, spec.top, spec.monitor * 100]
       .map((v) => v.toFixed(1))
       .join();
     if (k === geometryKey) return;
     geometryKey = k;
     for (const mesh of [body, screen, back]) mesh.geometry?.dispose();
 
-    const edge = spec.depth * 0.34;
+    // Tranche arrondie du téléphone, flancs droits à peine chanfreinés du moniteur.
+    const edge = spec.depth * MathUtils.lerp(0.34, 0.14, spec.monitor);
     const slab = new ExtrudeGeometry(roundedRect(spec.w, spec.h, spec.radius, spec.radius), {
       depth: spec.depth - 2 * edge,
       bevelEnabled: true,
@@ -459,23 +566,34 @@ export function start(): void {
     const sw = spec.w - 2 * spec.padSide;
     const sh = spec.h - spec.padTop - spec.padBottom;
     const face = new ShapeGeometry(roundedRect(sw, sh, spec.screenTop, spec.screenBottom), 32);
-    planarUV(face, sw, sh, (1 - spec.bar) * STATUS_BAR * sw);
-    face.translate(0, (spec.padBottom - spec.padTop) / 2, spec.depth / 2 + 0.4);
+    planarUV(face, sw, sh);
+    const screenY = (spec.padBottom - spec.padTop) / 2;
+    face.translate(0, screenY, spec.depth / 2 + 0.4);
     screen.geometry = face;
     sheen.geometry = face;
+    screenMat.uniforms.size!.value.set(sw, sh);
+    screenMat.uniforms.top!.value = spec.top;
 
-    const barH = spec.padTop - 1;
-    bar.scale.set(spec.w - 2 * spec.rim, barH, 1);
-    bar.position.set(0, spec.h / 2 - barH / 2, spec.depth / 2 + 0.45);
+    bar.scale.set(sw, spec.top, 1);
+    bar.position.set(0, screenY + sh / 2 - spec.top / 2, spec.depth / 2 + 0.45);
   };
 
+  // L'image figée au départ vers une fiche montre l'affiche, comme le cadre
+  // de la fiche à son arrivée : la vidéo en cours aurait laissé deux écrans
+  // différents se fondre l'un dans l'autre.
+  let posterOnly = false;
   const textureFor = (s: Station): Texture | null => {
-    if (s.video && s.videoTex && s.video.classList.contains("is-playing") && s.video.readyState >= 2) {
+    if (
+      !posterOnly &&
+      s.video &&
+      s.videoTex &&
+      s.video.classList.contains("is-playing") &&
+      s.video.readyState >= 2
+    ) {
       return s.videoTex;
     }
     if (!s.poster && s.img?.complete && s.img.naturalWidth > 0) {
       s.poster = new Texture(s.img);
-      s.poster.colorSpace = SRGBColorSpace;
       // Sans mipmaps : l'écran est affiché presque à sa taille réelle, et le
       // niveau inférieur adoucissait tout le texte de la capture.
       s.poster.generateMipmaps = false;
@@ -488,7 +606,8 @@ export function start(): void {
   for (const s of stations) {
     if (s.video) {
       s.videoTex = new VideoTexture(s.video);
-      s.videoTex.colorSpace = SRGBColorSpace;
+      s.videoTex.generateMipmaps = false;
+      s.videoTex.minFilter = LinearFilter;
     }
   }
 
@@ -515,11 +634,19 @@ export function start(): void {
       s.h = r.height;
       const host = s.device.querySelector(".device-url")?.textContent ?? "";
       s.bar?.dispose();
-      s.bar = s.kind === "browser" ? barTexture(host, r.width - 3, 2.25 * rem(), dpr) : null;
+      s.bar = null;
+      if (s.kind === "browser") {
+        const spec = specFor("browser", r.width, r.height);
+        s.bar = barTexture(host, r.width - 2 * spec.padSide, spec.top, dpr);
+      }
     }
     const phone = stations.find((s) => s.kind === "phone");
     if (phone && (phone.w !== phoneSize.w || phone.h !== phoneSize.h)) {
       buildPhoneBits(specFor("phone", phone.w, phone.h));
+    }
+    const monitor = stations.find((s) => s.kind === "browser");
+    if (monitor && (monitor.w !== monitorSize.w || monitor.h !== monitorSize.h)) {
+      buildMonitorBits(specFor("browser", monitor.w, monitor.h));
     }
     geometryKey = "";
     dirty = true;
@@ -588,49 +715,57 @@ export function start(): void {
       lift = -0.45 * vh * arc;
     }
 
-    // Les dimensions changent pendant que l'appareil montre son dos.
-    const morph = smoothstep(0.3, 0.7, travel);
+    // Les dimensions changent pendant que l'appareil tourne, avant qu'il ne
+    // montre son dos : dans les deux sens, c'est le dos de l'appareil d'arrivée
+    // (bloc photo ou pied) qui fait face à mi-parcours.
+    const morph = smoothstep(0.18, 0.46, travel);
     const spec = lerpSpec(specFor(from.kind, from.w, from.h), specFor(to.kind, to.w, to.h), morph);
     rebuild(spec);
 
     // L'écran change pendant qu'il montre son dos : la permutation ne se voit jamais.
     shown = travel < 0.5 ? from : to;
     const map = textureFor(shown);
-    if (screenMat.map !== map) {
-      screenMat.map = map;
-      screenMat.color.copy(map ? new Color(0xffffff) : cssColor(token("--bg"), "#111"));
-      screenMat.needsUpdate = true;
+    const uniforms = screenMat.uniforms;
+    if (uniforms.map!.value !== map) {
+      uniforms.map!.value = map;
+      uniforms.hasMap!.value = map ? 1 : 0;
     }
+    const [texW, texH] = shown.video && map === shown.videoTex
+      ? [shown.video.videoWidth, shown.video.videoHeight]
+      : [shown.img?.naturalWidth ?? 1, shown.img?.naturalHeight ?? 1];
+    uniforms.texAspect!.value = texH / Math.max(1, texW);
+    uniforms.texel!.value = 1 / Math.max(1, texH);
     const barTex = shown.bar ?? from.bar ?? to.bar;
     if (barMat.map !== barTex) {
       barMat.map = barTex;
       barMat.needsUpdate = true;
     }
-    barMat.opacity = spec.bar;
-    bar.visible = spec.bar > 0.01 && barTex !== null;
+    barMat.opacity = spec.monitor;
+    bar.visible = spec.monitor > 0.01 && barTex !== null;
 
-    frontMat.color.copy(glassBlack).lerp(surface, spec.bar);
-    frontMat.roughness = MathUtils.lerp(0.08, 0.45, spec.bar);
-    const accent = from.accent.clone().lerp(to.accent, travel);
-    metalMat.color.copy(accent).multiplyScalar(0.82);
-    ringMat.color.copy(accent).multiplyScalar(0.55);
-    backGlassMat.color.copy(accent).multiplyScalar(0.7);
-    glowMat.uniforms.uColor!.value.copy(accent);
+    glowMat.uniforms.uColor!.value.copy(from.accent).lerp(to.accent, travel);
 
     // Le bloc photo rentre dans le dos dès le début de la métamorphose, avant
-    // que le boîtier ne s'élargisse assez pour le déformer.
-    const phone = 1 - smoothstep(0, 0.3, spec.bar);
+    // que le boîtier ne s'élargisse assez pour le déformer ; le pied du
+    // moniteur n'en sort qu'à la fin, une fois le boîtier à sa taille.
+    const phone = 1 - smoothstep(0, 0.25, spec.monitor);
     phoneBits.visible = phone > 0.02 && phoneSize.w > 0;
     if (phoneSize.w > 0) {
       phoneBits.scale.set(spec.w / phoneSize.w, spec.h / phoneSize.h, Math.max(phone, 0.001));
       buttons.scale.x = Math.max(phone, 0.001);
     }
+    const stand = smoothstep(0.3, 0.75, spec.monitor);
+    monitorBits.visible = stand > 0.02 && monitorSize.w > 0;
+    if (monitorSize.w > 0) {
+      const grow = Math.max(stand, 0.001);
+      monitorBits.scale.set(spec.w / monitorSize.w, (spec.h / monitorSize.h) * grow, grow);
+    }
 
     // Bascule au survol, sur le modèle des cadres CSS.
     const over =
       travel === 0 && Math.abs(pointer.x - sx) < spec.w / 2 && Math.abs(pointer.y - sy) < spec.h / 2;
-    const ampX = MathUtils.lerp(16, 9, spec.bar);
-    const ampY = MathUtils.lerp(26, 12, spec.bar);
+    const ampX = MathUtils.lerp(16, 9, spec.monitor);
+    const ampY = MathUtils.lerp(26, 12, spec.monitor);
     tilt.x = MathUtils.lerp(tilt.x, over ? MathUtils.degToRad(((pointer.y - sy) / spec.h) * ampX) : 0, 0.1);
     tilt.y = MathUtils.lerp(tilt.y, over ? MathUtils.degToRad(((pointer.x - sx) / spec.w) * ampY) : 0, 0.1);
 
@@ -653,9 +788,14 @@ export function start(): void {
     renderer.render(scene, camera);
   };
 
+  // Le canvas reçoit son image avant d'apparaître, sous les cadres CSS qui
+  // s'effacent par-dessus : aucun creux ni double image pendant le relais.
   const enable = (): void => {
     measure();
     active = true;
+    update();
+    renderer.render(scene, camera);
+    dirty = false;
     html.classList.add("has-3d");
   };
 
@@ -663,13 +803,17 @@ export function start(): void {
   // figé dans une image qui porte le nom de transition de l'écran, et la fiche
   // le reçoit exactement, même en pleine rotation. Firefox ne met aucun canvas
   // dans ses captures de transition (WebGL ou 2D) : il faut une vraie image,
-  // décodée avant de lancer la navigation.
-  let still: HTMLImageElement | null = null;
+  // décodée avant de lancer la navigation. Elle est posée dans un cadre aux
+  // dimensions du boîtier seul ; ce qui dépasse (boutons, pied du moniteur)
+  // déborde, comme le pied dessiné en CSS sur la fiche.
+  interface Still {
+    slug: string;
+    wrap: HTMLDivElement;
+    url: string;
+  }
+  let still: Still | null = null;
 
-  const freeze = async (slug: string): Promise<void> => {
-    update();
-    renderer.render(scene, camera);
-    const box = new Box3().setFromObject(device);
+  const screenRect = (box: Box3): { left: number; top: number; right: number; bottom: number } => {
     const xs: number[] = [];
     const ys: number[] = [];
     for (const x of [box.min.x, box.max.x])
@@ -679,48 +823,83 @@ export function start(): void {
           xs.push(((p.x + 1) / 2) * vw);
           ys.push(((1 - p.y) / 2) * vh);
         }
-    const left = Math.max(0, Math.floor(Math.min(...xs)) - 2);
-    const top = Math.max(0, Math.floor(Math.min(...ys)) - 2);
-    const width = Math.min(vw, Math.ceil(Math.max(...xs)) + 2) - left;
-    const height = Math.min(vh, Math.ceil(Math.max(...ys)) + 2) - top;
-    if (width <= 0 || height <= 0) return;
+    return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+  };
 
+  const capture = async (slug: string): Promise<Still | null> => {
+    posterOnly = true;
+    update();
+    renderer.render(scene, camera);
+    const all = screenRect(new Box3().setFromObject(device, true));
+    const frameRect = screenRect(new Box3().setFromObject(body, true));
+    const left = Math.max(0, Math.floor(all.left) - 2);
+    const top = Math.max(0, Math.floor(all.top) - 2);
+    const width = Math.min(vw, Math.ceil(all.right) + 2) - left;
+    const height = Math.min(vh, Math.ceil(all.bottom) + 2) - top;
     const crop = document.createElement("canvas");
-    crop.width = Math.round(width * dpr);
-    crop.height = Math.round(height * dpr);
-    crop.getContext("2d")?.drawImage(canvas, left * dpr, top * dpr, crop.width, crop.height, 0, 0, crop.width, crop.height);
+    if (width > 0 && height > 0) {
+      crop.width = Math.round(width * dpr);
+      crop.height = Math.round(height * dpr);
+      crop.getContext("2d")?.drawImage(canvas, left * dpr, top * dpr, crop.width, crop.height, 0, 0, crop.width, crop.height);
+    }
+    // Rendu normal rétabli dans la même tâche : l'affiche n'est jamais vue.
+    posterOnly = false;
+    update();
+    renderer.render(scene, camera);
+    if (width <= 0 || height <= 0) return null;
     const blob = await new Promise<Blob | null>((resolve) => crop.toBlob(resolve));
-    if (!blob) return;
+    if (!blob) return null;
 
-    still = new Image();
-    still.alt = "";
-    still.src = URL.createObjectURL(blob);
-    Object.assign(still.style, {
-      position: "fixed",
-      left: `${left}px`,
-      top: `${top}px`,
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.alt = "";
+    img.src = url;
+    await img.decode().catch(() => undefined);
+    Object.assign(img.style, {
+      position: "absolute",
+      left: `${left - frameRect.left}px`,
+      top: `${top - frameRect.top}px`,
       width: `${width}px`,
       height: `${height}px`,
+      maxWidth: "none",
+    });
+    const wrap = document.createElement("div");
+    Object.assign(wrap.style, {
+      position: "fixed",
+      left: `${frameRect.left}px`,
+      top: `${frameRect.top}px`,
+      width: `${frameRect.right - frameRect.left}px`,
+      height: `${frameRect.bottom - frameRect.top}px`,
       zIndex: "2",
       pointerEvents: "none",
       viewTransitionName: `ecran-${slug}`,
     });
-    await still.decode().catch(() => undefined);
-    document.body.append(still);
-    for (const s of stations) if (s.slug === slug) s.device.style.viewTransitionName = "none";
+    wrap.append(img);
+    return { slug, wrap, url };
+  };
+
+  const show = (s: Still): void => {
+    still = s;
+    document.body.append(s.wrap);
+    for (const st of stations) if (st.slug === s.slug) st.device.style.viewTransitionName = "none";
     html.classList.add("vt-leaving");
     active = false;
   };
 
+  const discard = (s: Still | null): void => {
+    if (!s) return;
+    URL.revokeObjectURL(s.url);
+    s.wrap.remove();
+  };
+
   const thaw = (): void => {
-    if (still) URL.revokeObjectURL(still.src);
-    still?.remove();
+    discard(still);
     still = null;
     for (const s of stations) s.device.style.viewTransitionName = `ecran-${s.slug}`;
     html.classList.remove("vt-leaving");
   };
 
-  document.addEventListener("click", (event) => {
+  const target = (event: MouseEvent): { slug: string; href: string } | null => {
     const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="/projets/"]');
     if (
       !link ||
@@ -733,22 +912,74 @@ export function start(): void {
       event.altKey ||
       link.target
     ) {
-      return;
+      return null;
     }
     const slug = new URL(link.href).pathname.split("/")[2] ?? "";
-    if (!stations.some((s) => s.slug === slug)) return;
+    return stations.some((s) => s.slug === slug) ? { slug, href: link.href } : null;
+  };
+
+  // La fiche est demandée dès le survol, et l'image figée dès l'appui : au
+  // relâchement, il ne reste qu'à naviguer.
+  const prefetched = new Set<string>();
+  document.addEventListener(
+    "pointerover",
+    (event) => {
+      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="/projets/"]');
+      if (!link || prefetched.has(link.href)) return;
+      prefetched.add(link.href);
+      const hint = document.createElement("link");
+      hint.rel = "prefetch";
+      hint.href = link.href;
+      document.head.append(hint);
+    },
+    { passive: true }
+  );
+
+  let early: { slug: string; still: Promise<Still | null> } | null = null;
+  document.addEventListener("pointerdown", (event) => {
+    const t = target(event);
+    if (!t) return;
+    const previous = early;
+    void previous?.still.then(discard);
+    early = { slug: t.slug, still: capture(t.slug) };
+  });
+
+  document.addEventListener("click", (event) => {
+    const t = target(event);
+    if (!t) return;
     event.preventDefault();
-    void freeze(slug).finally(() => location.assign(link.href));
+    const pending = early?.slug === t.slug ? early.still : capture(t.slug);
+    early = null;
+    void pending
+      .then((s) => {
+        if (s) show(s);
+      })
+      .finally(() => location.assign(t.href));
   });
 
   window.addEventListener("pageswap", () => {
     if (!still) html.classList.remove("has-3d");
     active = false;
   });
+
+  // Retour par l'historique : l'image figée est restée en place et sert
+  // d'arrivée à la transition ; le canvas ne la remplace qu'une fois celle-ci
+  // finie, dans la même image.
+  const handOff = (): void => {
+    enable();
+    thaw();
+  };
+  let restoring = false;
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
-    thaw();
-    enable();
+    if ("onpagereveal" in window) restoring = true;
+    else handOff();
+  });
+  window.addEventListener("pagereveal", (event) => {
+    if (!restoring) return;
+    restoring = false;
+    const transition = (event as Event & { viewTransition?: ViewTransition | null }).viewTransition;
+    void (transition ? transition.finished.catch(() => undefined) : Promise.resolve()).then(handOff);
   });
 
   let resizeTimer = 0;

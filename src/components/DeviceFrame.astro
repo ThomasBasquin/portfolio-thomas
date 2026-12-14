@@ -5,6 +5,7 @@
  */
 
 import { versioned } from "../lib/asset";
+import { statusColor } from "../lib/status-color";
 
 interface Props {
   kind: "phone" | "browser";
@@ -25,6 +26,7 @@ const host = url ? new URL(url).host.replace(/^www\./, "") : undefined;
 const hasVideo = Boolean(video?.webm || video?.mp4);
 // Dimensions réelles produites par scripts/capture.mjs.
 const size = kind === "phone" ? { w: 780, h: 1688 } : { w: 1920, h: 1080 };
+const status = kind === "phone" && poster ? await statusColor(poster) : undefined;
 ---
 
 <div
@@ -40,7 +42,7 @@ const size = kind === "phone" ? { w: 780, h: 1688 } : { w: 1920, h: 1080 };
   )}
   <div
     class="device-screen"
-    style={kind === "phone" && poster ? `--poster: url(${versioned(poster)})` : undefined}
+    style={status ? `--status-bg: ${status}` : undefined}
   >
     {!poster && (
       <p class="device-pending micro">

@@ -222,21 +222,23 @@ html {
 }
 
 ::view-transition-group(*) {
-  animation-duration: 750ms;
-  animation-timing-function: var(--ease-inout);
+  animation-duration: 700ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
 }
 
+/* Fondus en opacité et transformations seules : un flou sur toute la page
+   coûte trop cher à Firefox, qui sautait des images. */
 ::view-transition-old(root) {
-  animation: 450ms var(--ease-inout) both vt-out;
+  animation: 380ms cubic-bezier(0.4, 0, 1, 1) both vt-out;
 }
 
 ::view-transition-new(root) {
-  animation: 650ms var(--ease-out) 150ms both vt-in;
+  animation: 520ms var(--ease-out) 120ms both vt-in;
 }
 
-/* Banc de test du flash blanc (Firefox). « blend » est la variante par défaut :
-   nos deux fondus ne se complètent pas, l'addition plus-lighter du navigateur
-   dépassait donc 100 % et tirait l'image vers le blanc. */
+/* Nos deux fondus ne se complètent pas : l'addition plus-lighter que le
+   navigateur pose par défaut dépassait 100 % et tirait l'image vers le blanc
+   (flash blanc sous Firefox). */
 ::view-transition-image-pair(root) {
   isolation: auto;
 }
@@ -246,85 +248,17 @@ html {
   mix-blend-mode: normal;
 }
 
-html[data-vt="orig"]::view-transition-image-pair(root) {
-  isolation: isolate;
-}
-
-html[data-vt="orig"]::view-transition-old(root),
-html[data-vt="orig"]::view-transition-new(root) {
-  mix-blend-mode: plus-lighter;
-}
-
-html[data-vt="simple"]::view-transition-old(root) {
-  animation-name: vt-fade;
-}
-
-@keyframes vt-fade {
-  to {
-    opacity: 0;
-  }
-}
-
-html[data-vt="ua"]::view-transition-image-pair(root),
-html[data-vt="ua"]::view-transition-old(root),
-html[data-vt="ua"]::view-transition-new(root) {
-  animation: revert;
-  isolation: revert;
-  mix-blend-mode: revert;
-}
-
-.vt-bench {
-  position: fixed;
-  left: 0.75rem;
-  bottom: 0.75rem;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.3rem 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
-  font: 0.7rem var(--font-mono);
-  color: var(--ink-2);
-  view-transition-name: vt-bench;
-}
-
-.vt-bench span {
-  padding-inline: 0.3rem;
-}
-
-.vt-bench button {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 0.3rem;
-  padding: 0.15rem 0.45rem;
-  cursor: pointer;
-}
-
-html[data-vt="orig"] .vt-bench [data-v="orig"],
-html[data-vt="blend"] .vt-bench [data-v="blend"],
-html[data-vt="simple"] .vt-bench [data-v="simple"],
-html[data-vt="ua"] .vt-bench [data-v="ua"],
-html[data-vt="off"] .vt-bench [data-v="off"] {
-  border-color: var(--accent);
-  color: var(--ink);
-}
-
 @keyframes vt-out {
   to {
     opacity: 0;
-    transform: scale(0.97);
-    filter: blur(6px);
+    transform: scale(0.985);
   }
 }
 
 @keyframes vt-in {
   from {
     opacity: 0;
-    transform: translateY(2rem);
+    transform: translateY(1.25rem);
   }
 }
 
@@ -332,7 +266,15 @@ html[data-vt="off"] .vt-bench [data-v="off"] {
    Écran 3D de l'accueil — un seul appareil qui voyage de projet en projet
    ========================================================================== */
 
-/* Sous le contenu : le texte reste lisible quand l'écran traverse sa colonne. */
+/* Sous le contenu : le texte reste lisible quand l'écran traverse sa colonne.
+   Le contenu est posé au-dessus en permanence : basculer son empilement à
+   l'activation faisait repeindre toute la page à Firefox, qui en perdait des
+   pans pendant une image ou deux. */
+main {
+  position: relative;
+  z-index: 1;
+}
+
 .webgl-device {
   position: fixed;
   inset: 0;
@@ -343,25 +285,17 @@ html[data-vt="off"] .vt-bench [data-v="off"] {
   opacity: 0;
 }
 
-/* Les transitions ne sont déclarées qu'à l'activation : au départ vers une
-   fiche, les cadres CSS doivent réapparaître sans fondu, avant la capture. */
+/* Le canvas apparaît d'un coup, déjà dessiné, sous les cadres CSS qui
+   s'effacent par-dessus. Les fondus ne sont déclarés qu'à l'activation : au
+   départ vers une fiche, les cadres doivent réapparaître sans fondu. */
 html.has-3d .webgl-device {
   opacity: 1;
-  transition: opacity 400ms ease-out;
 }
 
-html.has-3d main {
-  position: relative;
-  z-index: 1;
-}
-
-html.has-3d .showcase .device {
-  opacity: 0;
-  transition: opacity 400ms ease-out;
-}
-
+html.has-3d .showcase .device,
 html.has-3d .showcase-device::before {
   opacity: 0;
+  transition: opacity 250ms ease-out;
 }
 
 /* Départ vers une fiche : l'image figée de l'appareil remplace le canvas,

@@ -60,6 +60,9 @@
   --gutter: clamp(1.25rem, 3.5vw, 2.5rem);
   --band: clamp(4.5rem, 11vh, 8rem);
   --radius: 0.75rem;
+  /* Appareils : verre noir et aluminium gris sidéral, communs à tous les projets. */
+  --glass-black: #060608;
+  --alu-edge: #6c6e73;
   /* Coins d'écran d'un iPhone 12 à 14 (47,33 pt sur 390 × 844 pt), le format
      des captures : valable pour toute boîte qui a exactement ces proportions. */
   --phone-corner: 12.136% / 5.608%;
@@ -528,10 +531,37 @@ main {
   }
 }
 
-/* Navigateur */
+/* Moniteur : un écran externe façon Apple, gris sidéral, la fenêtre du
+   navigateur en plein écran. Les marges en % se lisent sur la largeur du
+   parent, que le cadre occupe en entier : bordure et pied suivent sa taille.
+   Mêmes proportions que le modèle 3D de l'accueil. */
 .device--browser {
-  border-radius: var(--radius);
+  --bezel: 1.9%;
   width: 100%;
+  padding: var(--bezel);
+  margin-bottom: 19%;
+  border: 1.5px solid var(--alu-edge);
+  border-radius: 0.85rem;
+  background: var(--glass-black);
+  overflow: visible;
+  isolation: isolate;
+}
+
+/* Pied en aluminium : le bras, vu de face sous l'écran, puis la tranche
+   avant du socle, plus claire. */
+.device--browser::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: -1;
+  width: 30%;
+  aspect-ratio: 30 / 19;
+  transform: translateX(-50%);
+  border-radius: 0 0 0.3rem 0.3rem;
+  background:
+    linear-gradient(to bottom, transparent 90%, #9a9ca1 91.5%, #5e6064 96%, #2a2b2e 100%),
+    linear-gradient(to bottom, #1b1c1f, #4b4d51 22%, #66686d 70%, #74767b 90%);
 }
 
 .device--browser .device-bar {
@@ -541,6 +571,8 @@ main {
   height: 2.25rem;
   padding-inline: 0.85rem;
   border-bottom: 1px solid var(--line);
+  border-radius: 3px 3px 0 0;
+  background: var(--surface);
 }
 
 .device--browser .device-dots {
@@ -575,35 +607,40 @@ main {
 
 .device--browser .device-screen {
   aspect-ratio: 16 / 9;
+  border-radius: 0 0 3px 3px;
 }
 
 /* Téléphone — l'écran est un conteneur de requête pour que ses coins suivent
    ceux d'un iPhone (12,136 % de la largeur) à toute taille. Le châssis est
    dessiné par ::before, seul à pouvoir lire la largeur de ce conteneur, et
    reste concentrique : rayon de l'écran + épaisseur du bord. */
+/* L'écran fait la barre d'état (13,7 % de sa largeur) plus une capture
+   390 × 844 entière : 844 / 390 + 0,137. La largeur découle de la hauteur
+   pour que la capture tienne au pixel près, sans rien rogner. */
 .device--phone {
   --frame-pad: 0.6rem;
+  --screen-ratio: 2.3011;
+  --frame-h: min(80svh, 44rem);
   container-type: inline-size;
   isolation: isolate;
   padding: var(--frame-pad);
   border: 0;
   background: none;
-  aspect-ratio: 390 / 844;
-  height: min(80svh, 44rem);
-  width: auto;
+  height: var(--frame-h);
+  width: calc((var(--frame-h) - 2 * var(--frame-pad)) / var(--screen-ratio) + 2 * var(--frame-pad));
   overflow: visible;
 }
 
 /* Même appareil que le modèle 3D de l'accueil : façade en verre noir et
-   boîtier en aluminium teinté par le projet, vu de face comme un liseré. */
+   boîtier en aluminium gris sidéral, vu de face comme un liseré. */
 .device--phone::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: 1.5px solid color-mix(in oklab, var(--accent) 55%, var(--line));
+  border: 1.5px solid var(--alu-edge);
   border-radius: calc(12.136cqw + var(--frame-pad));
-  background: #060608;
+  background: var(--glass-black);
 }
 
 /* Dynamic Island : 126 × 37 pt sur un écran de 393 pt, à 11 pt du bord. */
@@ -619,14 +656,15 @@ main {
   background: #000;
 }
 
-/* Les captures n'ont pas de barre d'état : elles descendent sous la Dynamic
-   Island, et la bande libérée prend la couleur du haut de l'app (la première
-   ligne de la capture, étirée), comme une barre d'état plein écran. */
+/* Les captures n'ont pas de barre d'état : elles commencent sous la Dynamic
+   Island, et la bande du dessus prend la couleur du haut de l'app (lue au
+   build sur l'affiche, puis sur la vidéo pendant la lecture). */
 .device--phone .device-screen {
   --status: 13.7cqw;
   height: 100%;
   border-radius: 12.136cqw;
-  background: var(--poster, none) top / 100% 6000% no-repeat, var(--bg);
+  background: var(--status-bg, var(--bg));
+  transition: background-color 250ms ease-out;
 }
 
 .device--phone .device-screen img,
@@ -642,6 +680,7 @@ main {
     --frame-pad: 1px;
     height: auto;
     width: min(100%, 18rem);
+    aspect-ratio: 1 / var(--screen-ratio);
     margin-inline: auto;
   }
 }
@@ -1295,7 +1334,7 @@ main {
   }
 
   .proj-device .device--phone {
-    width: min(100%, clamp(12rem, (100svh - 18.5rem) * 390 / 844, 18rem));
+    width: min(100%, clamp(12rem, (100svh - 18.5rem) / var(--screen-ratio), 18rem));
   }
 }
 
@@ -1671,6 +1710,7 @@ main {
   .device--phone {
     height: auto;
     width: min(100%, 15rem);
+    aspect-ratio: 1 / var(--screen-ratio);
   }
 }
 

@@ -69,7 +69,10 @@ function init(): void {
   };
 
   for (const video of videos) {
-    video.addEventListener("playing", () => reveal(video));
+    video.addEventListener("playing", () => {
+      reveal(video);
+      followStatusColor(video);
+    });
     video.addEventListener("pause", () => rewind(video));
   }
 
@@ -119,4 +122,38 @@ function init(): void {
       for (const video of videos) video.pause();
     }
   });
+}
+
+// La barre d'état d'un téléphone suit le haut de l'app pendant la lecture :
+// le Pokédex, par exemple, change de couleur d'un Pokémon à l'autre.
+const probe = document.createElement("canvas");
+probe.width = 2;
+probe.height = 1;
+const probeCtx = probe.getContext("2d", { willReadFrequently: true });
+const following = new WeakSet<HTMLVideoElement>();
+
+function followStatusColor(video: HTMLVideoElement): void {
+  const screen = video.closest<HTMLElement>(".device--phone .device-screen");
+  if (!screen || !probeCtx || following.has(video) || typeof video.requestVideoFrameCallback !== "function") {
+    return;
+  }
+  following.add(video);
+  let last = -Infinity;
+  const sample = (now: number): void => {
+    if (video.paused) {
+      following.delete(video);
+      return;
+    }
+    if (now - last > 200 && video.videoWidth > 0) {
+      last = now;
+      const edge = Math.max(1, Math.round(video.videoWidth * 0.04));
+      probeCtx.drawImage(video, 0, 0, edge, 4, 0, 0, 1, 1);
+      probeCtx.drawImage(video, video.videoWidth - edge, 0, edge, 4, 1, 0, 1, 1);
+      const d = probeCtx.getImageData(0, 0, 2, 1).data;
+      const c = [0, 1, 2].map((i) => Math.round((d[i]! + d[i + 4]!) / 2));
+      screen.style.setProperty("--status-bg", `rgb(${c.join(" ")})`);
+    }
+    video.requestVideoFrameCallback(sample);
+  };
+  video.requestVideoFrameCallback(sample);
 }
