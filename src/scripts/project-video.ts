@@ -139,6 +139,12 @@ function followStatusColor(video: HTMLVideoElement): void {
   }
   following.add(video);
   let last = -Infinity;
+  // Firefox peut rendre une vidéo dans un canvas en plage réduite (16-235) :
+  // le haut de l'affiche, lu au build, sert d'étalon sur la première image.
+  const reference = (screen.dataset.statusRef ??= screen.style.getPropertyValue("--status-bg"))
+    .match(/\d+/g)
+    ?.map(Number);
+  let expand: boolean | null = null;
   const sample = (now: number): void => {
     if (video.paused) {
       following.delete(video);
@@ -150,8 +156,14 @@ function followStatusColor(video: HTMLVideoElement): void {
       probeCtx.drawImage(video, 0, 0, edge, 4, 0, 0, 1, 1);
       probeCtx.drawImage(video, video.videoWidth - edge, 0, edge, 4, 1, 0, 1, 1);
       const d = probeCtx.getImageData(0, 0, 2, 1).data;
-      const c = [0, 1, 2].map((i) => Math.round((d[i]! + d[i + 4]!) / 2));
-      screen.style.setProperty("--status-bg", `rgb(${c.join(" ")})`);
+      let c = [0, 1, 2].map((i) => (d[i]! + d[i + 4]!) / 2);
+      const full = (v: number): number => Math.min(255, Math.max(0, ((v - 16) * 255) / 219));
+      if (expand === null && reference?.length === 3 && video.currentTime < 0.2) {
+        const gap = (values: number[]): number => Math.max(...values.map((v, i) => Math.abs(v - reference[i]!)));
+        expand = gap(c) > 6 && gap(c.map(full)) < gap(c);
+      }
+      if (expand) c = c.map(full);
+      screen.style.setProperty("--status-bg", `rgb(${c.map(Math.round).join(" ")})`);
     }
     video.requestVideoFrameCallback(sample);
   };

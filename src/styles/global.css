@@ -62,7 +62,18 @@
   --radius: 0.75rem;
   /* Appareils : verre noir et aluminium gris sidéral, communs à tous les projets. */
   --glass-black: #060608;
-  --alu-edge: #6c6e73;
+  /* Titane noir : reflet clair en haut à gauche, comme la lumière principale
+     de la scène 3D, ombre au centre des flancs. */
+  --titanium-edge: linear-gradient(
+    155deg,
+    #9a9b9f 0%,
+    #626367 14%,
+    #444549 40%,
+    #3a3b3f 62%,
+    #505155 86%,
+    #7a7b7f 100%
+  );
+  --titanium-button: linear-gradient(to right, #1a1b1d, #55565a 55%, #1a1b1d);
   /* Coins d'écran d'un iPhone 12 à 14 (47,33 pt sur 390 × 844 pt), le format
      des captures : valable pour toute boîte qui a exactement ces proportions. */
   --phone-corner: 12.136% / 5.608%;
@@ -540,9 +551,12 @@ main {
   width: 100%;
   padding: var(--bezel);
   margin-bottom: 19%;
-  border: 1.5px solid var(--alu-edge);
+  border: 2px solid transparent;
   border-radius: 0.85rem;
-  background: var(--glass-black);
+  background:
+    linear-gradient(var(--glass-black), var(--glass-black)) padding-box,
+    var(--titanium-edge) border-box;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.8);
   overflow: visible;
   isolation: isolate;
 }
@@ -560,8 +574,8 @@ main {
   transform: translateX(-50%);
   border-radius: 0 0 0.3rem 0.3rem;
   background:
-    linear-gradient(to bottom, transparent 90%, #9a9ca1 91.5%, #5e6064 96%, #2a2b2e 100%),
-    linear-gradient(to bottom, #1b1c1f, #4b4d51 22%, #66686d 70%, #74767b 90%);
+    linear-gradient(to bottom, transparent 90%, #6e7074 91.5%, #3a3b3e 96%, #17181a 100%),
+    linear-gradient(to bottom, #0e0f10, #2c2d30 22%, #3d3e42 70%, #47484c 90%);
 }
 
 .device--browser .device-bar {
@@ -631,16 +645,51 @@ main {
   overflow: visible;
 }
 
-/* Même appareil que le modèle 3D de l'accueil : façade en verre noir et
-   boîtier en aluminium gris sidéral, vu de face comme un liseré. */
+/* Même appareil que le modèle 3D de l'accueil, vu de face au repos : façade
+   en verre noir, puis la tranche en titane, éclairée en haut à gauche comme
+   dans la scène 3D et filetée de noir contre le verre. */
 .device--phone::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: 1.5px solid var(--alu-edge);
+  border: 1.9cqw solid transparent;
   border-radius: calc(12.136cqw + var(--frame-pad));
-  background: var(--glass-black);
+  background:
+    linear-gradient(var(--glass-black), var(--glass-black)) padding-box,
+    var(--titanium-edge) border-box;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.7),
+    0 0 0 0.5px rgb(0 0 0 / 0.8);
+}
+
+/* Boutons qui dépassent de la tranche : action et volume à gauche, côté et
+   Camera Control à droite, aux cotes du modèle 3D (haut et longueur en
+   fraction de la hauteur ; position = haut / (1 - longueur)). */
+.device-buttons::before,
+.device-buttons::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  top: 0;
+  bottom: 0;
+  width: 2.4cqw;
+  border-radius: 1cqw;
+}
+
+.device-buttons::before {
+  left: -0.8cqw;
+  background:
+    var(--titanium-button) 0 19.94% / 100% 4.7% no-repeat,
+    var(--titanium-button) 0 29.03% / 100% 7% no-repeat,
+    var(--titanium-button) 0 38.71% / 100% 7% no-repeat;
+}
+
+.device-buttons::after {
+  right: -0.8cqw;
+  background:
+    var(--titanium-button) 0 28.59% / 100% 10.8% no-repeat,
+    linear-gradient(to left, #0d0e0f, #2a2b2e 55%, #0d0e0f) 0 59.75% / 100% 11.3% no-repeat;
 }
 
 /* Dynamic Island : 126 × 37 pt sur un écran de 393 pt, à 11 pt du bord. */
@@ -676,6 +725,14 @@ main {
 /* Sous 60rem, un téléphone dessiné dans un téléphone n'a plus de sens : il
    ne reste que l'écran et un filet. */
 @media (max-width: 60rem) {
+  .device--phone::before {
+    border-width: 1px;
+  }
+
+  .device-buttons {
+    display: none;
+  }
+
   .device--phone {
     --frame-pad: 1px;
     height: auto;

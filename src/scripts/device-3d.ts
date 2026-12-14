@@ -333,39 +333,48 @@ export function start(): void {
   const camera = new PerspectiveCamera(FOV, 1, 1, 10);
 
   // Une seule finition du premier au dernier projet : façade en verre noir,
-  // aluminium gris sidéral.
+  // titane noir.
   const frontMat = new MeshPhysicalMaterial({
     color: cssColor(token("--glass-black"), "#060608"),
     roughness: 0.08,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
   });
-  const metalMat = new MeshPhysicalMaterial({ color: 0x66686d, metalness: 0.9, roughness: 0.46 });
-  // Grandes faces planes du pied : un aluminium plus mat, sans quoi elles
-  // renvoient le studio en aplat blanc.
-  const standMat = new MeshPhysicalMaterial({ color: 0x66686d, metalness: 0.85, roughness: 0.6 });
-  const backGlassMat = new MeshPhysicalMaterial({
-    color: 0x44464a,
-    metalness: 0.55,
-    roughness: 0.12,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
+  // Titane noir, d'après un iPhone Pro réel : cadre brossé à peine plus clair
+  // que le dos en verre dépoli, bloc photo en verre brillant plus sombre.
+  const metalMat = new MeshPhysicalMaterial({ color: 0x3a3b3e, metalness: 0.85, roughness: 0.34 });
+  // Grandes faces planes du pied : plus mates, sans quoi elles renvoient le
+  // studio en aplat blanc.
+  const standMat = new MeshPhysicalMaterial({ color: 0x3a3b3e, metalness: 0.8, roughness: 0.58 });
+  const backMat = new MeshPhysicalMaterial({
+    color: 0x101113,
+    roughness: 0.62,
+    specularIntensity: 0.55,
   });
-  const ringMat = new MeshPhysicalMaterial({ color: 0x3c3e42, metalness: 1, roughness: 0.2 });
-  const chromeMat = new MeshPhysicalMaterial({ color: 0xd8d8dc, metalness: 1, roughness: 0.08 });
-  // Traitement antireflet : les reflets virent au violet et au vert selon l'angle.
+  const backGlass = backMat.color.clone();
+  const bumpMat = new MeshPhysicalMaterial({
+    color: 0x161719,
+    roughness: 0.14,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+  });
+  // Bagues en métal anodisé noir, liseré intérieur un peu plus clair.
+  const ringMat = new MeshPhysicalMaterial({ color: 0x1b1c1e, metalness: 0.75, roughness: 0.3 });
+  const chromeMat = new MeshPhysicalMaterial({ color: 0x55575b, metalness: 1, roughness: 0.16 });
+  // Traitement antireflet : de légers reflets violets et verts selon l'angle.
   const lensMat = new MeshPhysicalMaterial({
-    color: 0x05070a,
+    color: 0x040506,
     roughness: 0.04,
     clearcoat: 1,
-    iridescence: 1,
+    iridescence: 0.3,
     iridescenceIOR: 1.8,
     iridescenceThicknessMaximum: 380,
   });
-  const lensCoreMat = new MeshPhysicalMaterial({ color: 0x0b1020, metalness: 0.6, roughness: 0.12 });
-  const flashMat = new MeshPhysicalMaterial({ color: 0xbdb5a2, roughness: 0.55, clearcoat: 1 });
+  const lensCoreMat = new MeshPhysicalMaterial({ color: 0x0a0c12, metalness: 0.5, roughness: 0.12 });
+  const flashMat = new MeshPhysicalMaterial({ color: 0xd6d2c6, roughness: 0.3, clearcoat: 1, transmission: 0 });
   const blackMat = new MeshBasicMaterial({ color: 0x000000 });
-  const lidarMat = new MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.15, clearcoat: 1 });
+  const lidarMat = new MeshPhysicalMaterial({ color: 0x0a0a0b, roughness: 0.55 });
+  const buttonMat = new MeshPhysicalMaterial({ color: 0x1a1b1d, roughness: 0.25, clearcoat: 1 });
   const screenMat = screenMaterial();
   const bg = cssColor(token("--bg"), "#111").getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace);
   screenMat.uniforms.bg!.value.set(bg.r, bg.g, bg.b);
@@ -375,7 +384,7 @@ export function start(): void {
 
   const device = new Group();
   const body = new Mesh(undefined, [frontMat, metalMat]);
-  const back = new Mesh(undefined, metalMat);
+  const back = new Mesh(undefined, backMat);
   const screen = new Mesh(undefined, screenMat);
   const sheen = new Mesh(undefined, sheenMat);
   const bar = new Mesh(new PlaneGeometry(1, 1), barMat);
@@ -411,62 +420,55 @@ export function start(): void {
     // Vu de dos, l'axe x est inversé : le bloc photo est en haut à gauche.
     const fromBack = (bx: number): number => -bx;
 
-    const plateauH = 0.57 * W;
-    const plateauD = 0.024 * W;
-    const plateauY = H / 2 - rim - plateauH / 2;
-    const plateau = new ExtrudeGeometry(roundedRect(W - 2 * rim - 2, plateauH, radius - rim - 1, 0.16 * W), {
-      depth: plateauD * 0.4,
+    // Bloc photo carré en haut à gauche (vu de dos), relevé, aux coins très
+    // arrondis. Repères mesurés en largeur d'appareil depuis son coin.
+    const S = 0.495 * W;
+    const margin = 0.043 * W;
+    const bumpD = 0.02 * W;
+    const left = -W / 2 + margin;
+    const top0 = H / 2 - margin;
+    const at = (u: number, v: number): [number, number] => [left + u * W, top0 - v * W];
+    const bump = new ExtrudeGeometry(roundedRect(S, S, 0.1 * W, 0.1 * W), {
+      depth: bumpD * 0.3,
       bevelEnabled: true,
-      bevelThickness: plateauD * 0.3,
-      bevelSize: plateauD * 0.3,
-      bevelOffset: -plateauD * 0.3,
-      bevelSegments: 4,
-      curveSegments: 32,
+      bevelThickness: bumpD * 0.35,
+      bevelSize: bumpD * 0.35,
+      bevelOffset: -bumpD * 0.35,
+      bevelSegments: 5,
+      curveSegments: 40,
     });
-    plateau.rotateY(Math.PI);
-    add(plateau, metalMat, 0, plateauY, backZ - plateauD * 0.3);
-    const plateauZ = backZ - plateauD;
+    bump.rotateY(Math.PI);
+    const [bcx, bcy] = at(S / W / 2, S / W / 2);
+    add(bump, bumpMat, fromBack(bcx), bcy, backZ - bumpD * 0.35);
+    const bumpZ = backZ - bumpD;
 
-    const R = 0.103 * W;
-    const lensH = 0.032 * W;
-    const col = -W / 2 + rim + 0.2 * W;
-    const lenses: [number, number][] = [
-      [col, plateauY + 0.1205 * W],
-      [col, plateauY - 0.1205 * W],
-      [col + 0.215 * W, plateauY],
-    ];
+    const R = 0.1 * W;
+    const lensH = 0.03 * W;
+    const lenses: [number, number][] = [at(0.13, 0.13), at(0.13, 0.365), at(0.345, 0.248)];
     for (const [bx, by] of lenses) {
       const x = fromBack(bx);
-      const tube = new CylinderGeometry(R, R, lensH, 64, 1, true);
+      const tube = new CylinderGeometry(R, R * 1.04, lensH, 64, 1, true);
       tube.rotateX(Math.PI / 2);
-      add(tube, ringMat, x, by, plateauZ - lensH / 2);
-      const top = plateauZ - lensH;
+      add(tube, ringMat, x, by, bumpZ - lensH / 2);
+      const top = bumpZ - lensH;
       const face = (geometry: BufferGeometry, material: Material, z: number): void => {
         geometry.rotateY(Math.PI);
         add(geometry, material, x, by, z);
       };
-      face(new RingGeometry(R * 0.84, R, 64), ringMat, top);
-      face(new RingGeometry(R * 0.78, R * 0.84, 64), chromeMat, top + 0.3);
-      face(new CircleGeometry(R * 0.78, 64), lensMat, top + 0.8);
-      face(new CircleGeometry(R * 0.36, 48), lensCoreMat, top + 0.7);
+      face(new RingGeometry(R * 0.86, R, 64), ringMat, top);
+      face(new RingGeometry(R * 0.8, R * 0.86, 64), chromeMat, top + 0.3);
+      face(new CircleGeometry(R * 0.8, 64), lensMat, top + 0.8);
+      face(new CircleGeometry(R * 0.34, 48), lensCoreMat, top + 0.7);
     }
-    const sideX = W / 2 - rim - 0.12 * W;
-    const disc = (r: number, material: Material, bx: number, by: number): void => {
+    const disc = (r: number, material: Material, [bx, by]: [number, number], z = bumpZ - 0.2): void => {
       const geometry = new CircleGeometry(r, 48);
       geometry.rotateY(Math.PI);
-      add(geometry, material, fromBack(bx), by, plateauZ - 0.2);
+      add(geometry, material, fromBack(bx), by, z);
     };
-    disc(0.036 * W, flashMat, sideX, plateauY + 0.1 * W);
-    disc(0.033 * W, lidarMat, sideX, plateauY - 0.1 * W);
-    disc(0.009 * W, blackMat, sideX - 0.1 * W, plateauY + 0.16 * W);
-
-    // Fenêtre de verre MagSafe, sous le plateau.
-    const inset = rim + 0.06 * W;
-    const winTop = plateauY - plateauH / 2 - 0.05 * W;
-    const winBottom = -H / 2 + inset;
-    const win = new ShapeGeometry(roundedRect(W - 2 * inset, winTop - winBottom, 0.08 * W, 0.12 * W), 32);
-    win.rotateY(Math.PI);
-    add(win, backGlassMat, 0, (winTop + winBottom) / 2, backZ - 0.3);
+    disc(0.042 * W, ringMat, at(0.375, 0.088), bumpZ - 0.15);
+    disc(0.034 * W, flashMat, at(0.375, 0.088));
+    disc(0.034 * W, lidarMat, at(0.375, 0.41));
+    disc(0.008 * W, blackMat, at(0.25, 0.045));
 
     // Dynamic Island, aux proportions d'un iPhone (126 × 37 pt sur 393).
     const sw = W - 2 * spec.padSide;
@@ -486,7 +488,7 @@ export function start(): void {
     button(-1, 0.27, 0.07);
     button(-1, 0.36, 0.07);
     button(1, 0.255, 0.108);
-    button(1, 0.53, 0.113, lidarMat);
+    button(1, 0.53, 0.113, buttonMat);
   };
 
   // Pied d'un écran externe d'Apple : une tôle d'aluminium pliée, accrochée
@@ -744,6 +746,10 @@ export function start(): void {
     bar.visible = spec.monitor > 0.01 && barTex !== null;
 
     glowMat.uniforms.uColor!.value.copy(from.accent).lerp(to.accent, travel);
+    // Dos en verre dépoli pour le téléphone, en titane pour le moniteur.
+    backMat.color.copy(backGlass).lerp(metalMat.color, spec.monitor);
+    backMat.metalness = 0.85 * spec.monitor;
+    backMat.roughness = MathUtils.lerp(0.62, 0.4, spec.monitor);
 
     // Le bloc photo rentre dans le dos dès le début de la métamorphose, avant
     // que le boîtier ne s'élargisse assez pour le déformer ; le pied du

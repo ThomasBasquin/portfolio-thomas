@@ -34,6 +34,7 @@ const status = kind === "phone" && poster ? await statusColor(poster) : undefine
   data-tilt
   style={transitionName ? `view-transition-name: ${transitionName}` : undefined}
 >
+  {kind === "phone" && <span class="device-buttons" aria-hidden="true" />}
   {kind === "browser" && (
     <div class="device-bar" aria-hidden="true">
       <span class="device-dots"><i /><i /><i /></span>
