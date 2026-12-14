@@ -405,22 +405,22 @@ export function start(): void {
     clearcoat: 1,
     clearcoatRoughness: 0.05,
   });
-  // Bagues en métal anodisé noir, liseré intérieur un peu plus clair.
-  const ringMat = new MeshPhysicalMaterial({ color: 0x1b1c1e, metalness: 0.75, roughness: 0.3 });
-  const chromeMat = new MeshPhysicalMaterial({ color: 0x55575b, metalness: 1, roughness: 0.16 });
-  // Traitement antireflet : de légers reflets violets et verts selon l'angle.
+  // Bagues en métal anodisé noir.
+  const ringMat = new MeshPhysicalMaterial({ color: 0x101113, metalness: 0.7, roughness: 0.36 });
+  // Verre presque noir : traitement antireflet, un reflet violet à peine
+  // perceptible selon l'angle.
   const lensMat = new MeshPhysicalMaterial({
-    color: 0x040506,
-    roughness: 0.04,
-    clearcoat: 1,
-    iridescence: 0.3,
+    color: 0x010102,
+    roughness: 0.06,
+    specularIntensity: 0.5,
+    clearcoat: 0.6,
+    iridescence: 0.12,
     iridescenceIOR: 1.8,
     iridescenceThicknessMaximum: 380,
   });
-  const lensCoreMat = new MeshPhysicalMaterial({ color: 0x0a0c12, metalness: 0.5, roughness: 0.12 });
   const flashMat = new MeshPhysicalMaterial({ color: 0xd6d2c6, roughness: 0.3, clearcoat: 1, transmission: 0 });
   const blackMat = new MeshBasicMaterial({ color: 0x000000 });
-  const lidarMat = new MeshPhysicalMaterial({ color: 0x0a0a0b, roughness: 0.55 });
+  const lidarMat = new MeshPhysicalMaterial({ color: 0x040405, roughness: 0.4, specularIntensity: 0.5 });
   // Logo poli sur le verre dépoli : sombre de face, il ne brille qu'en biais.
   const logoMat = new MeshPhysicalMaterial({ color: 0x2c2d30, metalness: 0.9, roughness: 0.14 });
   const buttonMat = new MeshPhysicalMaterial({ color: 0x1a1b1d, roughness: 0.25, clearcoat: 1 });
@@ -504,10 +504,10 @@ export function start(): void {
         geometry.rotateY(Math.PI);
         add(geometry, material, x, by, z);
       };
-      face(new RingGeometry(R * 0.86, R, 64), ringMat, top);
-      face(new RingGeometry(R * 0.8, R * 0.86, 64), chromeMat, top + 0.3);
-      face(new CircleGeometry(R * 0.8, 64), lensMat, top + 0.8);
-      face(new CircleGeometry(R * 0.34, 48), lensCoreMat, top + 0.7);
+      // Bague et verre seulement : un liseré clair et un cœur posé devant le
+      // verre découpaient l'objectif en anneaux trop visibles.
+      face(new RingGeometry(R * 0.84, R, 64), ringMat, top);
+      face(new CircleGeometry(R * 0.84, 64), lensMat, top + 0.6);
     }
     const disc = (r: number, material: Material, [bx, by]: [number, number], z = bumpZ - 0.2): void => {
       const geometry = new CircleGeometry(r, 48);
@@ -519,7 +519,7 @@ export function start(): void {
     disc(0.034 * W, lidarMat, at(0.375, 0.41));
     disc(0.008 * W, blackMat, at(0.25, 0.045));
 
-    const logoSize = 0.24 * W;
+    const logoSize = 0.27 * W;
     const logo = new ShapeGeometry(pearShapes(), 24);
     logo.scale(logoSize, logoSize, 1);
     logo.rotateY(Math.PI);
