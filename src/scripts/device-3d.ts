@@ -536,7 +536,7 @@ export function start(): void {
     const island = new ShapeGeometry(roundedRect(islandW, islandH, islandH / 2, islandH / 2), 32);
     add(island, blackMat, 0, H / 2 - spec.padTop - 0.028 * sw - islandH / 2, D / 2 + 0.7);
 
-    // Boutons : action et volume à gauche, côté et Camera Control à droite.
+    // Boutons en relief : action et volume à gauche, bouton latéral à droite.
     const knob = 0.013 * W;
     const thick = D * 0.36;
     const button = (side: -1 | 1, fromTop: number, length: number, material: Material = metalMat): void => {
@@ -547,7 +547,16 @@ export function start(): void {
     button(-1, 0.27, 0.07);
     button(-1, 0.36, 0.07);
     button(1, 0.255, 0.108);
-    button(1, 0.53, 0.113, buttonMat);
+
+    // Camera Control : une surface tactile plate en saphir, à fleur de la
+    // tranche dans un fin cerclage, rien qui dépasse.
+    const control = (width: number, length: number, material: Material, lift: number): void => {
+      const geometry = new ShapeGeometry(roundedRect(width, length, width / 2, width / 2), 24);
+      geometry.rotateY(Math.PI / 2);
+      add(geometry, material, W / 2 + lift, H / 2 - 0.53 * H - 0.0565 * H, 0, buttons);
+    };
+    control(D * 0.46, 0.113 * H + D * 0.08, metalMat, 0.25);
+    control(D * 0.38, 0.113 * H, buttonMat, 0.35);
   };
 
   // Pied d'un écran externe d'Apple : une tôle d'aluminium pliée, accrochée

@@ -663,9 +663,10 @@ main {
     0 0 0 0.5px rgb(0 0 0 / 0.8);
 }
 
-/* Boutons qui dépassent de la tranche : action et volume à gauche, côté et
-   Camera Control à droite, aux cotes du modèle 3D (haut et longueur en
-   fraction de la hauteur ; position = haut / (1 - longueur)). */
+/* Boutons qui dépassent de la tranche : action et volume à gauche, bouton
+   latéral à droite ; Camera Control, à fleur, ne se voit pas de face. Cotes
+   du modèle 3D : haut et longueur en fraction de la hauteur, position =
+   haut / (1 - longueur). */
 .device-buttons::before,
 .device-buttons::after {
   content: "";
@@ -688,8 +689,7 @@ main {
 .device-buttons::after {
   right: -0.8cqw;
   background:
-    var(--titanium-button) 0 28.59% / 100% 10.8% no-repeat,
-    linear-gradient(to left, #0d0e0f, #2a2b2e 55%, #0d0e0f) 0 59.75% / 100% 11.3% no-repeat;
+    var(--titanium-button) 0 28.59% / 100% 10.8% no-repeat;
 }
 
 /* Dynamic Island : 126 × 37 pt sur un écran de 393 pt, à 11 pt du bord. */
