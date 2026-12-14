@@ -722,6 +722,23 @@ main {
   height: calc(100% - var(--status));
 }
 
+/* Bord de défilement façon iOS 26 : le contenu qui monte se fond dans la
+   barre d'état au lieu d'y être coupé net. Même fondu que le modèle 3D. */
+.device--phone .device-screen::after {
+  content: "";
+  position: absolute;
+  top: var(--status);
+  left: 0;
+  right: 0;
+  height: 5cqw;
+  background: linear-gradient(
+    var(--status-bg, var(--bg)),
+    color-mix(in srgb, var(--status-bg, var(--bg)) 50%, transparent) 50%,
+    transparent
+  );
+  pointer-events: none;
+}
+
 /* Sous 60rem, un téléphone dessiné dans un téléphone n'a plus de sens : il
    ne reste que l'écran et un filet. */
 @media (max-width: 60rem) {
