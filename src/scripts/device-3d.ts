@@ -278,15 +278,40 @@ const screenMaterial = (): ShaderMaterial =>
           vec3 status = 0.25 * (
             texture2D(map, vec2(0.012, y)).rgb + texture2D(map, vec2(0.03, y)).rgb +
             texture2D(map, vec2(0.97, y)).rgb + texture2D(map, vec2(0.988, y)).rgb);
+          // Bord de défilement façon iOS 26 : sous la barre d'état, le contenu
+          // se floute et s'éclaircit progressivement ; dans la moitié basse de
+          // la barre, sa première ligne, très floutée, prolonge le dégradé
+          // jusqu'à la couleur unie autour de la Dynamic Island.
+          float edge = 0.0;
+          vec3 smear = status;
+          if (fade > 0.5) {
+            smear = vec3(0.0);
+            for (int i = 0; i < 21; i++) {
+              float w = float(i) / 20.0 - 0.5;
+              smear += texture2D(map, vec2(clamp(vUv.x + w * 0.32, 0.0, 1.0), 1.0 - 6.0 * texel)).rgb;
+            }
+            smear /= 21.0;
+          }
           if (fromTop < top) {
-            color = status;
+            float k = fade > 0.5 ? smoothstep(top * 0.35, top, fromTop) : 0.0;
+            color = mix(status, smear, k * k);
           } else if (uv.y >= 0.0) {
             color = 0.25 * (
               texture2D(map, uv + dx + dy).rgb + texture2D(map, uv + dx - dy).rgb +
               texture2D(map, uv - dx + dy).rgb + texture2D(map, uv - dx - dy).rgb);
-            // Bord de défilement façon iOS 26 : le contenu qui monte se fond
-            // dans la barre d'état au lieu d'y être coupé net.
-            if (fade > 0.5) color = mix(color, status, 1.0 - smoothstep(0.0, fade, fromTop - top));
+            if (fade > 0.5) {
+              float t = clamp((fromTop - top) / fade, 0.0, 1.0);
+              edge = (1.0 - t) * (1.0 - t) * (1.0 - t);
+              if (edge > 0.01) {
+                vec3 blur = vec3(0.0);
+                for (int i = 0; i < 6; i++) {
+                  float o = (float(i) - 2.5) * edge * 0.014;
+                  blur += texture2D(map, vec2(uv.x + o, uv.y + o * 0.5)).rgb;
+                }
+                color = mix(color, blur / 6.0, edge);
+                color = mix(color, smear, edge * 0.85);
+              }
+            }
           }
         }
         // Textures et sortie restent en sRGB, sans conversion : c'est le seul
@@ -559,7 +584,7 @@ export function start(): void {
     const control = (width: number, length: number, material: Material, lift: number): void => {
       const geometry = new ShapeGeometry(roundedRect(width, length, width / 2, width / 2), 24);
       geometry.rotateY(Math.PI / 2);
-      add(geometry, material, W / 2 + lift, H / 2 - 0.57 * H - 0.0565 * H, 0, buttons);
+      add(geometry, material, W / 2 + lift, H / 2 - 0.64 * H - 0.0565 * H, 0, buttons);
     };
     control(D * 0.46, 0.113 * H + D * 0.08, metalMat, 0.25);
     control(D * 0.38, 0.113 * H, buttonMat, 0.35);
@@ -649,7 +674,7 @@ export function start(): void {
     sheen.geometry = face;
     screenMat.uniforms.size!.value.set(sw, sh);
     screenMat.uniforms.top!.value = spec.top;
-    screenMat.uniforms.fade!.value = 0.05 * sw * (1 - spec.monitor);
+    screenMat.uniforms.fade!.value = 0.09 * sw * (1 - spec.monitor);
 
     bar.scale.set(sw, spec.top, 1);
     bar.position.set(0, screenY + sh / 2 - spec.top / 2, spec.depth / 2 + 0.45);

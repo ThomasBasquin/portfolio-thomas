@@ -724,18 +724,29 @@ main {
 
 /* Bord de défilement façon iOS 26 : le contenu qui monte se fond dans la
    barre d'état au lieu d'y être coupé net. Même fondu que le modèle 3D. */
-.device--phone .device-screen::after {
+.device--phone .device-screen::before {
   content: "";
   position: absolute;
+  z-index: 1;
   top: var(--status);
   left: 0;
   right: 0;
-  height: 5cqw;
+  height: 9cqw;
+  /* Courbe en (1 - t)³, la même que le modèle 3D, plus un flou qui s'efface
+     avec elle. */
   background: linear-gradient(
     var(--status-bg, var(--bg)),
-    color-mix(in srgb, var(--status-bg, var(--bg)) 50%, transparent) 50%,
+    color-mix(in srgb, var(--status-bg, var(--bg)) 62%, transparent) 10%,
+    color-mix(in srgb, var(--status-bg, var(--bg)) 43%, transparent) 20%,
+    color-mix(in srgb, var(--status-bg, var(--bg)) 29%, transparent) 30%,
+    color-mix(in srgb, var(--status-bg, var(--bg)) 18%, transparent) 40%,
+    color-mix(in srgb, var(--status-bg, var(--bg)) 11%, transparent) 50%,
+    color-mix(in srgb, var(--status-bg, var(--bg)) 5%, transparent) 60%,
+    color-mix(in srgb, var(--status-bg, var(--bg)) 2%, transparent) 70%,
     transparent
   );
+  backdrop-filter: blur(0.9cqw);
+  mask-image: linear-gradient(black, rgb(0 0 0 / 0.4) 30%, transparent 70%);
   pointer-events: none;
 }
 
