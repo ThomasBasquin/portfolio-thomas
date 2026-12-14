@@ -148,6 +148,53 @@ function planarUV(geometry: BufferGeometry, w: number, h: number): void {
   uv.needsUpdate = true;
 }
 
+// Poire croquée, centrée, haute d'une unité : corps en deux lobes, morsure
+// sur le flanc droit, queue et feuille séparées comme sur un logo.
+function pearShapes(): Shape[] {
+  const outline = new Shape();
+  outline.moveTo(0, -0.5);
+  outline.bezierCurveTo(0.21, -0.5, 0.34, -0.37, 0.34, -0.19);
+  outline.bezierCurveTo(0.34, -0.02, 0.21, 0.07, 0.17, 0.2);
+  outline.bezierCurveTo(0.14, 0.31, 0.08, 0.37, 0, 0.37);
+  outline.bezierCurveTo(-0.08, 0.37, -0.14, 0.31, -0.17, 0.2);
+  outline.bezierCurveTo(-0.21, 0.07, -0.34, -0.02, -0.34, -0.19);
+  outline.bezierCurveTo(-0.34, -0.37, -0.21, -0.5, 0, -0.5);
+  const points = outline.getPoints(48);
+
+  const bite = new Vector2(0.37, -0.06);
+  const r = 0.135;
+  const inside = (p: Vector2): boolean => p.distanceTo(bite) < r;
+  const first = points.findIndex(inside);
+  let last = first;
+  while (last + 1 < points.length && inside(points[last + 1]!)) last++;
+  const a = points[first - 1]!;
+  const b = points[last + 1]!;
+  let from = Math.atan2(a.y - bite.y, a.x - bite.x);
+  let to = Math.atan2(b.y - bite.y, b.x - bite.x);
+  // Le contour tourne dans le sens direct : l'arc de la morsure passe par
+  // l'intérieur du fruit, côté gauche du cercle.
+  if (to > from) to -= Math.PI * 2;
+  const arc: Vector2[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = from + ((to - from) * i) / 16;
+    arc.push(new Vector2(bite.x + r * Math.cos(t), bite.y + r * Math.sin(t)));
+  }
+  const body = new Shape([...points.slice(0, first), ...arc, ...points.slice(last + 1)]);
+
+  const stem = new Shape();
+  stem.moveTo(-0.012, 0.35);
+  stem.bezierCurveTo(-0.01, 0.42, 0.0, 0.47, 0.03, 0.51);
+  stem.lineTo(0.055, 0.495);
+  stem.bezierCurveTo(0.03, 0.46, 0.022, 0.41, 0.022, 0.35);
+  stem.closePath();
+
+  const leaf = new Shape();
+  leaf.moveTo(0.05, 0.43);
+  leaf.bezierCurveTo(0.08, 0.53, 0.17, 0.57, 0.25, 0.56);
+  leaf.bezierCurveTo(0.23, 0.47, 0.14, 0.41, 0.05, 0.43);
+  return [body, stem, leaf];
+}
+
 function barTexture(host: string, width: number, height: number, dpr: number): CanvasTexture {
   const r = rem();
   const canvas = document.createElement("canvas");
@@ -374,6 +421,8 @@ export function start(): void {
   const flashMat = new MeshPhysicalMaterial({ color: 0xd6d2c6, roughness: 0.3, clearcoat: 1, transmission: 0 });
   const blackMat = new MeshBasicMaterial({ color: 0x000000 });
   const lidarMat = new MeshPhysicalMaterial({ color: 0x0a0a0b, roughness: 0.55 });
+  // Logo poli sur le verre dépoli : sombre de face, il ne brille qu'en biais.
+  const logoMat = new MeshPhysicalMaterial({ color: 0x2c2d30, metalness: 0.9, roughness: 0.14 });
   const buttonMat = new MeshPhysicalMaterial({ color: 0x1a1b1d, roughness: 0.25, clearcoat: 1 });
   const screenMat = screenMaterial();
   const bg = cssColor(token("--bg"), "#111").getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace);
@@ -469,6 +518,12 @@ export function start(): void {
     disc(0.034 * W, flashMat, at(0.375, 0.088));
     disc(0.034 * W, lidarMat, at(0.375, 0.41));
     disc(0.008 * W, blackMat, at(0.25, 0.045));
+
+    const logoSize = 0.24 * W;
+    const logo = new ShapeGeometry(pearShapes(), 24);
+    logo.scale(logoSize, logoSize, 1);
+    logo.rotateY(Math.PI);
+    add(logo, logoMat, 0, 0, backZ - 0.15);
 
     // Dynamic Island, aux proportions d'un iPhone (126 × 37 pt sur 393).
     const sw = W - 2 * spec.padSide;
