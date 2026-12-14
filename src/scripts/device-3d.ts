@@ -278,44 +278,21 @@ const screenMaterial = (): ShaderMaterial =>
           vec3 status = 0.25 * (
             texture2D(map, vec2(0.012, y)).rgb + texture2D(map, vec2(0.03, y)).rgb +
             texture2D(map, vec2(0.97, y)).rgb + texture2D(map, vec2(0.988, y)).rgb);
-          // Bord de défilement façon iOS 26 : sous la barre d'état, le contenu
-          // se floute et s'éclaircit progressivement ; dans la moitié basse de
-          // la barre, sa première ligne, très floutée, prolonge le dégradé
-          // jusqu'à la couleur unie autour de la Dynamic Island.
-          float edge = 0.0;
-          vec3 smear = status;
-          if (fade > 0.5) {
-            smear = vec3(0.0);
-            for (int i = 0; i < 21; i++) {
-              float w = float(i) / 20.0 - 0.5;
-              smear += texture2D(map, vec2(clamp(vUv.x + w * 0.32, 0.0, 1.0), 1.0 - 6.0 * texel)).rgb;
-            }
-            smear /= 21.0;
-          }
           if (fromTop < top) {
-            float k = fade > 0.5 ? smoothstep(top * 0.35, top, fromTop) : 0.0;
-            color = mix(status, smear, k * k);
+            color = status;
           } else if (uv.y >= 0.0) {
             color = 0.25 * (
               texture2D(map, uv + dx + dy).rgb + texture2D(map, uv + dx - dy).rgb +
               texture2D(map, uv - dx + dy).rgb + texture2D(map, uv - dx - dy).rgb);
+            // Bord de défilement façon iOS 26 : le contenu qui monte se fond
+            // dans la barre d'état selon une courbe douce, sans flou (des
+            // prises espacées dédoublaient le texte en traînées).
             if (fade > 0.5) {
               float t = clamp((fromTop - top) / fade, 0.0, 1.0);
-              edge = (1.0 - t) * (1.0 - t) * (1.0 - t);
-              if (edge > 0.01) {
-                vec3 blur = vec3(0.0);
-                for (int i = 0; i < 6; i++) {
-                  float o = (float(i) - 2.5) * edge * 0.014;
-                  blur += texture2D(map, vec2(uv.x + o, uv.y + o * 0.5)).rgb;
-                }
-                color = mix(color, blur / 6.0, edge);
-                color = mix(color, smear, edge * 0.85);
-              }
+              color = mix(color, status, (1.0 - t) * (1.0 - t) * (1.0 - t));
             }
           }
         }
-        // Textures et sortie restent en sRGB, sans conversion : c'est le seul
-        // réglage qui rend les mêmes couleurs que les cadres CSS.
         gl_FragColor = vec4(color, 1.0);
       }`,
   });

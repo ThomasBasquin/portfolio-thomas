@@ -732,8 +732,7 @@ main {
   left: 0;
   right: 0;
   height: 9cqw;
-  /* Courbe en (1 - t)³, la même que le modèle 3D, plus un flou qui s'efface
-     avec elle. */
+  /* Courbe en (1 - t)³, la même que le modèle 3D. */
   background: linear-gradient(
     var(--status-bg, var(--bg)),
     color-mix(in srgb, var(--status-bg, var(--bg)) 62%, transparent) 10%,
@@ -745,8 +744,6 @@ main {
     color-mix(in srgb, var(--status-bg, var(--bg)) 2%, transparent) 70%,
     transparent
   );
-  backdrop-filter: blur(0.9cqw);
-  mask-image: linear-gradient(black, rgb(0 0 0 / 0.4) 30%, transparent 70%);
   pointer-events: none;
 }
 
